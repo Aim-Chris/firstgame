@@ -68,15 +68,6 @@ ctl.default pulse
 EOF
 
 pactl info
-```
-
-If `pactl info` fails to connect, set the server and add it to `~/.bashrc`:
-
-```bash
-export PULSE_SERVER=unix:/mnt/wslg/PulseServer
-```
-
-If `/mnt/wslg/PulseServer` doesn't exist, run `wsl --update` and then `wsl --shutdown` in Windows PowerShell and reopen WSL.
 
 ## Project Structure
 

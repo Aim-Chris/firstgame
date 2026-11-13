@@ -17,7 +17,7 @@ typedef struct {
 #define MUSIC_PATH   "poison tree X silent hill 2 ending.mp3"   // put your own file here
 #define MUSIC_VOLUME 0.1f
 
-Player InitPlayer(void)
+Player InitPlayer()
 {
     Player p = { 0 };
     p.camera.position   = (Vector3){ 0.0f, EYE_HEIGHT, 4.0f };
@@ -39,7 +39,7 @@ void UpdateLook(Player *p)
     if (p->pitch < -1.5f) p->pitch = -1.5f;
 }
 
-Vector3 GetForward(const Player *p)
+Vector3 GetForward(Player *p)
 {
     return (Vector3){
         cosf(p->pitch) * sinf(p->yaw),
@@ -102,16 +102,16 @@ void UpdatePlayer(Player *p, float dt)
     UpdateCameraTarget(p, forward);
 }
 
-void DrawWorld(void)
+void DrawWorld()
 {
     DrawGrid(40, 1.0f);
-    DrawCube((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, RED);
-    DrawCubeWires((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, MAROON);
-    DrawCube((Vector3){ 5.0f, 1.0f, 3.0f }, 2.0f, 2.0f, 2.0f, BLUE);
-    DrawCube((Vector3){ -4.0f, 1.0f, -2.0f }, 2.0f, 2.0f, 2.0f, GREEN);
+    //DrawCube((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, RED);
+    //DrawCubeWires((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, MAROON);
+    //DrawCube((Vector3){ 5.0f, 1.0f, 3.0f }, 2.0f, 2.0f, 2.0f, BLUE);
+    //DrawCube((Vector3){ -4.0f, 1.0f, -2.0f }, 2.0f, 2.0f, 2.0f, GREEN);
 }
 
-void DrawFrame(const Player *p)
+void DrawFrame(Player *p)
 {
     BeginDrawing();
         ClearBackground(BLACK);
@@ -151,7 +151,7 @@ void UpdateMusic(Music music)
 
 int main(int argc, char *argv[])
 {
-    InitWindow(1920, 1080, "First Person - Raylib");
+    InitWindow(1920, 1080, "Silent Hill");
     SetTargetFPS(60);
     //DisableCursor();
 
