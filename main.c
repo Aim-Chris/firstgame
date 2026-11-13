@@ -1,36 +1,137 @@
 #include <raylib.h>
+#include <math.h>
 
-int main(int argc, char *argv[]){
-    int screenWidth = 1280;
-    int screenHeight = 720;
+typedef struct {
+    Camera3D camera;
+    Vector3 velocity;
+    float yaw;
+    float pitch;
+    bool isGrounded;
+} Player;
 
-    InitWindow(screenWidth, screenHeight, "Raylib 3D Test");
+#define SPEED             5.0f
+#define MOUSE_SENS        0.003f
+#define GRAVITY          -20.0f
+#define JUMP_FORCE        8.0f
+#define EYE_HEIGHT        2.0f
+
+Player InitPlayer(void)
+{
+    Player p = { 0 };
+    p.camera.position   = (Vector3){ 0.0f, EYE_HEIGHT, 4.0f };
+    p.camera.target     = (Vector3){ 0.0f, EYE_HEIGHT, 0.0f };
+    p.camera.up         = (Vector3){ 0.0f, 1.0f, 0.0f };
+    p.camera.fovy       = 60.0f;
+    p.camera.projection = CAMERA_PERSPECTIVE;
+    p.isGrounded = true;
+    return p;
+}
+
+void UpdateLook(Player *p)
+{
+    Vector2 mouseDelta = GetMouseDelta();
+    p->yaw   -= mouseDelta.x * MOUSE_SENS;
+    p->pitch -= mouseDelta.y * MOUSE_SENS;
+
+    if (p->pitch >  1.5f) p->pitch =  1.5f;
+    if (p->pitch < -1.5f) p->pitch = -1.5f;
+}
+
+Vector3 GetForward(const Player *p)
+{
+    return (Vector3){
+        cosf(p->pitch) * sinf(p->yaw),
+        sinf(p->pitch),
+        cosf(p->pitch) * cosf(p->yaw)
+    };
+}
+
+void UpdateMovement(Player *p, Vector3 forward, float dt)
+{
+    Vector3 move = { 0 };
+
+    if (IsKeyDown(KEY_W)) { move.x += forward.x; move.z += forward.z; }
+    if (IsKeyDown(KEY_S)) { move.x -= forward.x; move.z -= forward.z; }
+    if (IsKeyDown(KEY_A)) { move.x += forward.z; move.z -= forward.x; } // left
+    if (IsKeyDown(KEY_D)) { move.x -= forward.z; move.z += forward.x; } // right
+
+    float length = sqrtf(move.x*move.x + move.z*move.z);
+    if (length > 0.0f) {
+        move.x = (move.x / length) * SPEED;
+        move.z = (move.z / length) * SPEED;
+    }
+
+    p->camera.position.x += move.x * dt;
+    p->camera.position.z += move.z * dt;
+}
+
+void UpdateVertical(Player *p, float dt)
+{
+    if (IsKeyPressed(KEY_SPACE) && p->isGrounded) {
+        p->velocity.y = JUMP_FORCE;
+        p->isGrounded = false;
+    }
+
+    p->velocity.y += GRAVITY * dt;
+    p->camera.position.y += p->velocity.y * dt;
+
+    if (p->camera.position.y < EYE_HEIGHT) {
+        p->camera.position.y = EYE_HEIGHT;
+        p->velocity.y = 0.0f;
+        p->isGrounded = true;
+    }
+}
+
+void UpdateCameraTarget(Player *p, Vector3 forward)
+{
+    p->camera.target = (Vector3){
+        p->camera.position.x + forward.x,
+        p->camera.position.y + forward.y,
+        p->camera.position.z + forward.z
+    };
+}
+
+void UpdatePlayer(Player *p, float dt)
+{
+    UpdateLook(p);
+    Vector3 forward = GetForward(p);
+    UpdateMovement(p, forward, dt);
+    UpdateVertical(p, dt);
+    UpdateCameraTarget(p, forward);
+}
+
+void DrawWorld(void)
+{
+    DrawGrid(40, 1.0f);
+    DrawCube((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, RED);
+    DrawCubeWires((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, MAROON);
+    DrawCube((Vector3){ 5.0f, 1.0f, 3.0f }, 2.0f, 2.0f, 2.0f, BLUE);
+    DrawCube((Vector3){ -4.0f, 1.0f, -2.0f }, 2.0f, 2.0f, 2.0f, GREEN);
+}
+
+void DrawFrame(const Player *p)
+{
+    BeginDrawing();
+        ClearBackground(BLACK);
+        BeginMode3D(p->camera);
+            DrawWorld();
+        EndMode3D();
+        DrawText("WASD - Move | Mouse - Look | Space - Jump | ESC - Quit", 10, 10, 20, DARKGRAY);
+        DrawFPS(10, 40);
+    EndDrawing();
+}
+
+int main(int argc, char *argv[])
+{
+    InitWindow(1920, 1080, "First Person - Raylib");
     SetTargetFPS(300);
+    //DisableCursor();
 
-    // 3D Camera
-    Camera3D camera = { 0 };
-    camera.position = (Vector3){ 4.0f, 4.0f, 4.0f };
-    camera.target = (Vector3){ 0.0f, 0.0f, 0.0f };
-    camera.up = (Vector3){ 0.0f, 1.0f, 0.0f };
-    camera.fovy = 60.0f;
-    camera.projection = CAMERA_PERSPECTIVE;
+    Player player = InitPlayer();
 
-    while (!WindowShouldClose())
-    {
-        UpdateCamera(&camera, CAMERA_FREE);
-
-        BeginDrawing();
-            ClearBackground(RAYWHITE);
-
-            BeginMode3D(camera);
-                DrawGrid(20, 1.0f);
-                DrawCube((Vector3){0.0f, 1.0f, 0.0f}, 2.0f, 2.0f, 2.0f, RED);
-                DrawCubeWires((Vector3){0.0f, 1.0f, 0.0f}, 2.0f, 2.0f, 2.0f, MAROON);
-            EndMode3D();
-
-            DrawText("Move with WASD + Mouse | ESC to close", 10, 10, 20, DARKGRAY);
-            DrawFPS(10, 40);
-        EndDrawing();
+    while (!WindowShouldClose()) {
+        UpdatePlayer(&player, GetFrameTime());
+        DrawFrame(&player);
     }
 
     CloseWindow();
