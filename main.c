@@ -14,6 +14,8 @@ typedef struct {
 #define GRAVITY          -20.0f
 #define JUMP_FORCE        8.0f
 #define EYE_HEIGHT        2.0f
+#define MUSIC_PATH   "poison tree X silent hill 2 ending.mp3"   // put your own file here
+#define MUSIC_VOLUME 0.1f
 
 Player InitPlayer(void)
 {
@@ -121,19 +123,49 @@ void DrawFrame(const Player *p)
     EndDrawing();
 }
 
+Music InitMusic(char *path)
+{
+    InitAudioDevice();
+
+    Music music = LoadMusicStream(path);
+    if (IsMusicValid(music)) {   // use IsMusicReady() on raylib < 5.5
+        music.looping = true;
+        SetMusicVolume(music, MUSIC_VOLUME);
+        PlayMusicStream(music);
+    } else {
+        TraceLog(LOG_WARNING, "Could not load music: %s", path);
+    }
+    return music;
+}
+
+void UpdateMusic(Music music)
+{
+    UpdateMusicStream(music);   // must be called every frame
+
+    // Optional: M to pause/resume
+    if (IsKeyPressed(KEY_M)) {
+        if (IsMusicStreamPlaying(music)) PauseMusicStream(music);
+        else                             ResumeMusicStream(music);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     InitWindow(1920, 1080, "First Person - Raylib");
-    SetTargetFPS(300);
+    SetTargetFPS(60);
     //DisableCursor();
 
     Player player = InitPlayer();
+    Music music = InitMusic(MUSIC_PATH);
 
     while (!WindowShouldClose()) {
+        UpdateMusic(music);
         UpdatePlayer(&player, GetFrameTime());
         DrawFrame(&player);
     }
 
+    UnloadMusicStream(music);
+    CloseAudioDevice();
     CloseWindow();
     return 0;
 }
