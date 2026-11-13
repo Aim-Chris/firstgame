@@ -53,3 +53,9 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Linux build output
+game
+
+# Raylib download (each person downloads their own, see README)
+raylib-5.5_win64_mingw-w64/

@@ -14,7 +14,7 @@ typedef struct {
 #define GRAVITY          -20.0f
 #define JUMP_FORCE        8.0f
 #define EYE_HEIGHT        2.0f
-#define MUSIC_PATH   "assets/music/poison tree X silent hill 2 ending.mp3"   // put your own file here
+#define MUSIC_PATH   "assets/music/The Day Of Night.mp3"   // put your own file here
 #define MUSIC_VOLUME 0.1f
 
 Player InitPlayer()
@@ -148,17 +148,31 @@ void UpdateMusic(Music music)
         else                             ResumeMusicStream(music);
     }
 }
+void UpdateFullscreen()
+{
+    if (IsKeyPressed(KEY_F11)) {
+        if (!IsWindowFullscreen()) {
+            int monitor = GetCurrentMonitor();
+            SetWindowSize(GetMonitorWidth(monitor), GetMonitorHeight(monitor));
+            ToggleFullscreen();
+        } else {
+            ToggleFullscreen();
+            SetWindowSize(1920, 1080);
+        }
+    }
+}
 
 int main(int argc, char *argv[])
 {
     InitWindow(1920, 1080, "Silent Hill");
-    SetTargetFPS(60);
-    //DisableCursor();
+    DisableCursor();
+    SetTargetFPS(500);
 
     Player player = InitPlayer();
     Music music = InitMusic(MUSIC_PATH);
 
     while (!WindowShouldClose()) {
+        UpdateFullscreen();
         UpdateMusic(music);
         UpdatePlayer(&player, GetFrameTime());
         DrawFrame(&player);
