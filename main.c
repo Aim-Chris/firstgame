@@ -1,6 +1,6 @@
 #include <raylib.h>
 #include <math.h>
-
+//#include <main_menu/menu.h>
 typedef struct {
     Camera3D camera;
     Vector3 velocity;
@@ -102,14 +102,32 @@ void UpdatePlayer(Player *p, float dt)
     UpdateCameraTarget(p, forward);
 }
 
+
 void DrawWorld()
 {
-    DrawGrid(40, 1.0f);
-    //DrawCube((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, RED);
+    const float EDGE = 25.0f;     // half of the grid size (50 / 2)
+    const float LEN  = 100.0f;    // how far the lines extend past the grid
+    const float MID  = EDGE + LEN / 2;   // center of each line = 75
+
+    DrawPlane((Vector3){ 0.0f, 0.0f, 0.0f }, (Vector2){ 50.0f, 50.0f }, DARKGRAY);
+
+    for (int side = -1; side <= 1; side += 2) {
+        for (int i = 0; i < 2; i++) {
+            float off = i * 0.5f;
+
+            // Front/back: run along z, from the grid edge outward
+            DrawCube((Vector3){ off, 0.02f, side * MID }, 0.3f, 0.02f, LEN, YELLOW);
+
+            // Left/right: run along x, from the grid edge outward
+            DrawCube((Vector3){ side * MID, 0.02f, off }, LEN, 0.02f, 0.3f, YELLOW);
+        }
+    }
     //DrawCubeWires((Vector3){ 0.0f, 1.0f, 0.0f }, 2.0f, 2.0f, 2.0f, MAROON);
     //DrawCube((Vector3){ 5.0f, 1.0f, 3.0f }, 2.0f, 2.0f, 2.0f, BLUE);
     //DrawCube((Vector3){ -4.0f, 1.0f, -2.0f }, 2.0f, 2.0f, 2.0f, GREEN);
 }
+
+
 
 void DrawFrame(Player *p)
 {
