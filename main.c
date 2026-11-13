@@ -14,7 +14,7 @@ typedef struct {
 #define GRAVITY          -20.0f
 #define JUMP_FORCE        8.0f
 #define EYE_HEIGHT        2.0f
-#define MUSIC_PATH   "poison tree X silent hill 2 ending.mp3"   // put your own file here
+#define MUSIC_PATH   "assets/music/poison tree X silent hill 2 ending.mp3"   // put your own file here
 #define MUSIC_VOLUME 0.1f
 
 Player InitPlayer()
