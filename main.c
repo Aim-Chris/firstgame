@@ -9,6 +9,7 @@
 int main(int argc, char *argv[])
 {
     InitWindow(1920, 1080, "Silent Hill");
+    InitWorld();
     DisableCursor();
     SetTargetFPS(500);
 
@@ -22,6 +23,7 @@ int main(int argc, char *argv[])
         DrawFrame(&player);
     }
 
+    UnloadWorld();
     UnloadMusicStream(music);
     CloseAudioDevice();
     CloseWindow();

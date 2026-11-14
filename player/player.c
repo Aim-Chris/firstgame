@@ -1,7 +1,7 @@
 #include <math.h>
 #include "player.h"
 
-#define SPEED       5.0f
+#define SPEED       10.0f
 #define MOUSE_SENS  0.003f
 #define GRAVITY    -20.0f
 #define JUMP_FORCE  8.0f

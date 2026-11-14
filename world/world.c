@@ -1,70 +1,135 @@
 #include <raylib.h>
+#include <raymath.h>
 #include "world.h"
 
-// Zebra crossing that spans a road of the given width.
-// alongZ = true  -> road runs along z, stripes spaced out along x
-// alongZ = false -> road runs along x, stripes spaced out along z
-void DrawZebraCrossing(float cx, float cz, bool alongZ, float roadWidth)
+#define ROAD_PATH "assets/road/road_1_junction.glb"
+#define STRAIGHT_PATH "assets/road/road_1_straight1.glb"
+#define BUILDING_PATH "assets/buildings/flat_square_concrete.glb"
+
+#define ROAD_SIZE 30.0f
+#define BUILDING_SIZE 23.0f   // footprint of the building in world units
+#define BUILDING_GAP  0.0f    // space between the road edge and the building
+
+Model   buildingModel;
+float   buildingScale = 1.0f;
+Vector3 buildingOffset;   // centers the model and sets its bottom at y = 0
+Model   roadModel;
+Vector3 roadPos;
+float   roadScale = 1.0f;
+Model straightModel;
+float straightLen;        // length in world units, after scaling
+bool  straightAlongX;     // true if the raw model runs along X
+
+void LoadStraight()  // call after roadScale is set
 {
-    const float STRIPE_W = 0.5f;    // width of each stripe
-    const float STRIPE_L = 3.0f;    // length of each stripe (depth of the crosswalk)
-    const float GAP      = 0.5f;    // space between stripes
-    const float LINE_W   = 0.4f;    // thickness of the two border lines
-    const float LINE_GAP = 0.6f;    // space between the stripes and each border line
-    const float Y        = 0.04f;   // above the floor and the yellow lines
-    Color paint = (Color){ 230, 228, 220, 255 };   // off-white; use WHITE for pure white
-
-    int   count = (int)((roadWidth + GAP) / (STRIPE_W + GAP));
-    float span  = count * STRIPE_W + (count - 1) * GAP;
-    float start = -span / 2 + STRIPE_W / 2;
-
-    // Stripes
-    for (int i = 0; i < count; i++) {
-        float off = start + i * (STRIPE_W + GAP);
-
-        if (alongZ)
-            DrawCube((Vector3){ cx + off, Y, cz }, STRIPE_W, 0.02f, STRIPE_L, paint);
-        else
-            DrawCube((Vector3){ cx, Y, cz + off }, STRIPE_L, 0.02f, STRIPE_W, paint);
+    straightModel = LoadModel(STRAIGHT_PATH);
+    if (straightModel.meshCount == 0) {
+        TraceLog(LOG_WARNING, "Could not load model: %s", STRAIGHT_PATH);
+        return;
     }
 
-    // Two border lines, one on each side of the stripes
-    float lineOff = STRIPE_L / 2 + LINE_GAP + LINE_W / 2;
-    for (int side = -1; side <= 1; side += 2) {
-        if (alongZ)
-            DrawCube((Vector3){ cx, Y, cz + side * lineOff }, span, 0.02f, LINE_W, paint);
-        else
-            DrawCube((Vector3){ cx + side * lineOff, Y, cz }, LINE_W, 0.02f, span, paint);
-    }
+    BoundingBox b = GetModelBoundingBox(straightModel);
+    float sizeX = b.max.x - b.min.x;
+    float sizeZ = b.max.z - b.min.z;
+
+    straightAlongX = (sizeX >= sizeZ);
+    straightLen    = (straightAlongX ? sizeX : sizeZ) * roadScale;
+
+    // Center the mesh on its origin with its top at y = 0, so rotating it is safe
+    straightModel.transform = MatrixTranslate(-(b.min.x + b.max.x) / 2,
+                                              -b.max.y,
+                                              -(b.min.z + b.max.z) / 2);
 }
+
+void LoadBuilding()
+{
+    buildingModel = LoadModel(BUILDING_PATH);
+    if (buildingModel.meshCount == 0) {
+        TraceLog(LOG_WARNING, "Could not load model: %s", BUILDING_PATH);
+        return;
+    }
+
+    BoundingBox b = GetModelBoundingBox(buildingModel);
+    float sizeX = b.max.x - b.min.x;
+    float sizeZ = b.max.z - b.min.z;
+    float biggest = (sizeX > sizeZ) ? sizeX : sizeZ;
+
+    buildingScale  = BUILDING_SIZE / biggest;
+    buildingOffset = (Vector3){
+        -(b.min.x + b.max.x) / 2 * buildingScale,
+        -b.min.y * buildingScale,                    // bottom sits on the ground
+        -(b.min.z + b.max.z) / 2 * buildingScale
+    };
+}
+
+void InitWorld()
+{
+    roadModel = LoadModel(ROAD_PATH);
+    if (roadModel.meshCount == 0) {
+        TraceLog(LOG_WARNING, "Could not load model: %s", ROAD_PATH);
+        return;
+    }
+
+    // Scale the model to ROAD_SIZE and center it, with its top surface at y = 0
+    BoundingBox box = GetModelBoundingBox(roadModel);
+    float sizeX = box.max.x - box.min.x;
+    float sizeZ = box.max.z - box.min.z;
+    float biggest = (sizeX > sizeZ) ? sizeX : sizeZ;
+
+    roadScale = ROAD_SIZE / biggest;
+    roadPos = (Vector3){
+        -(box.min.x + box.max.x) / 2 * roadScale,
+        -box.max.y * roadScale,
+        -(box.min.z + box.max.z) / 2 * roadScale
+    };
+        LoadStraight();
+        LoadBuilding();
+}
+
+void UnloadWorld(void)
+{
+    if (roadModel.meshCount > 0) UnloadModel(roadModel);
+    if (straightModel.meshCount > 0) UnloadModel(straightModel);
+    if (buildingModel.meshCount > 0) UnloadModel(buildingModel);
+}
+
+void DrawStraight(Vector3 pos, float yaw)
+{
+    DrawModelEx(straightModel, pos, (Vector3){ 0, 1, 0 }, yaw,
+                (Vector3){ roadScale, roadScale, roadScale }, WHITE);
+}
+
+void DrawBuilding()
+{
+    if (buildingModel.meshCount == 0) return;
+
+    float c = ROAD_SIZE / 2 + BUILDING_GAP + BUILDING_SIZE / 2;  // corner center
+    Vector3 pos = { c + buildingOffset.x, buildingOffset.y, c + buildingOffset.z };
+
+    DrawModel(buildingModel, pos, buildingScale, WHITE);
+}
+
+void DrawRoadPieces()
+{
+    DrawModel(roadModel, roadPos, roadScale, WHITE);
+
+    if (straightModel.meshCount == 0) return;
+
+    float off   = ROAD_SIZE / 2 + straightLen / 2;
+    float yawEW = 90.0f;   // east / west
+    float yawNS = 0.0f;    // north / south
+
+    DrawStraight((Vector3){  off, 0, 0 }, yawEW);
+    DrawStraight((Vector3){ -off, 0, 0 }, yawEW);
+    DrawStraight((Vector3){ 0, 0,  off }, yawNS);
+    DrawStraight((Vector3){ 0, 0, -off }, yawNS);
+}
+
 
 void DrawWorld()
 {
-    const float EDGE = 25.0f;           // half of the floor size (50 / 2)
-    const float LEN  = 100.0f;          // how far the yellow lines run
-    const float CUT  = 30.5f;           // where the yellow starts (just past the crosswalk)
-    const float MID  = CUT + LEN / 2;    // center of each yellow line
-
-    DrawPlane((Vector3){ 0.0f, 0.0f, 0.0f }, (Vector2){ 50.0f, 50.0f }, DARKGRAY);
-
-    for (int side = -1; side <= 1; side += 2) {
-        for (int i = 0; i < 2; i++) {
-            float off = i * 0.5f;
-
-            DrawCube((Vector3){ off, 0.02f, side * MID }, 0.3f, 0.02f, LEN, YELLOW);   // front/back
-            DrawCube((Vector3){ side * MID, 0.02f, off }, LEN, 0.02f, 0.3f, YELLOW);   // left/right
-        }
-    }
-
-    // Crosswalks, just outside the intersection on each road
-    const float ROAD_W  = 50.0f;               // road width (same as the floor)
-    const float ROAD_C  = 0.25f;               // middle of the two yellow lines
-    const float CROSS_D = EDGE + 1.0f + 1.5f;  // floor edge + 1 gap + half a stripe length
-
-    DrawZebraCrossing(ROAD_C,  CROSS_D, true,  ROAD_W);   // front
-    DrawZebraCrossing(ROAD_C, -CROSS_D, true,  ROAD_W);   // back
-    DrawZebraCrossing( CROSS_D, ROAD_C, false, ROAD_W);   // right
-    DrawZebraCrossing(-CROSS_D, ROAD_C, false, ROAD_W);   // left
+    DrawRoadPieces();
+    DrawBuilding();
 }
 
 void DrawFrame(Player *p)
