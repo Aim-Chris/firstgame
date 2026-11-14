@@ -5,10 +5,11 @@ A simple first-person 3D game prototype built from scratch using [Raylib](https:
 ## Features
 - First-person camera with mouse look and WASD movement
 - Jumping with gravity
-- Basic 3D scene with a grid
-- Looping background music with pause/resume
+- Flat 3D scene with a road floor and yellow road lines
+- Background music playlist loaded from `assets/music/`
 - Fullscreen toggle
 - FPS counter
+- Code split into small modules (player, world, music, window)
 - Built with pure C (no engine)
 
 ## Controls
@@ -18,8 +19,8 @@ A simple first-person 3D game prototype built from scratch using [Raylib](https:
 | **Mouse** | Look around |
 | **Space** | Jump |
 | **F11** | Toggle fullscreen |
-| **Tab** | Release / capture the mouse cursor |
 | **M** | Pause / resume music |
+| **N** | Skip to the next track |
 | **ESC** | Close the game |
 
 ## Requirements
@@ -55,15 +56,14 @@ make run    # compile (if needed) and launch
 make clean  # delete game.exe
 ```
 
-You can also double-click `game.exe` in Explorer. Run it from the project folder, since the music path is relative to the working directory.
-
-If you add more `.c` files, list them after `main.c` in the `game.exe:` rule of the `Makefile`.
+You can also double-click `game.exe` in Explorer. Run it from the project folder, since the music folder path is relative to the working directory.
 
 <details>
 <summary>Compile without make</summary>
 
 ```bash
-x86_64-w64-mingw32-gcc main.c -o game.exe \
+x86_64-w64-mingw32-gcc main.c player/player.c world/world.c music/music.c window/window.c \
+    -o game.exe -I. \
     -I raylib-5.5_win64_mingw-w64/include \
     -L raylib-5.5_win64_mingw-w64/lib \
     -lraylib -lopengl32 -lgdi32 -lwinmm -static
@@ -72,6 +72,14 @@ x86_64-w64-mingw32-gcc main.c -o game.exe \
 ```
 
 </details>
+
+## Adding new code
+
+Each module lives in its own folder with a `.h` and a `.c` file. To add one:
+
+1. Create the folder and files, for example `enemy/enemy.h` and `enemy/enemy.c`.
+2. Include it with `#include "enemy/enemy.h"` (quotes, not angle brackets).
+3. Add the paths to `SRCS` and `HDRS` in the `Makefile`.
 
 ## Build for Linux (optional)
 
@@ -93,7 +101,8 @@ sudo ldconfig
 Then, from the project folder:
 
 ```bash
-gcc main.c -o game -lraylib -lm -lpthread -ldl -lrt -lX11
+gcc main.c player/player.c world/world.c music/music.c window/window.c \
+    -I. -o game -lraylib -lm -lpthread -ldl -lrt -lX11
 ./game
 ```
 
@@ -114,10 +123,12 @@ pactl info
 
 ## Music
 
-The game streams a music file of your choice. No audio is included in this repo.
+The game plays every `.mp3` file in `assets/music/` as a playlist, in filename order. When a track ends, the next one starts. No audio is included in this repo.
 
-1. Put your own audio file (`.mp3`, `.ogg`, `.wav`, or `.flac`) in `assets/music/`.
-2. Set `MUSIC_PATH` near the top of `main.c` to that file's path.
+1. Put your own `.mp3` files in `assets/music/`.
+2. To change the folder or volume, edit `MUSIC_DIR` and `MUSIC_VOLUME` in `music/music.h`.
+
+Prefix filenames with `01_`, `02_` and so on to control the order.
 
 ## Project Structure
 
@@ -126,11 +137,23 @@ firstgame/
 ├── main.c
 ├── Makefile
 ├── .gitignore
+├── player/
+│   ├── player.h
+│   └── player.c
+├── world/
+│   ├── world.h
+│   └── world.c
+├── music/
+│   ├── music.h
+│   └── music.c
+├── window/
+│   ├── window.h
+│   └── window.c
 ├── assets/
 │   └── music/
-│       └── <your music file>
+│       └── <your mp3 files>
 ├── raylib-5.5_win64_mingw-w64/
 └── game.exe
 ```
 
-Build outputs (`game`, `game.exe`) and the downloaded Raylib folder are listed in `.gitignore`, so each person downloads Raylib themselves (step 2 above).
+Build outputs (`game`, `game.exe`), the music files and the downloaded Raylib folder are listed in `.gitignore`, so each person downloads Raylib and adds their own music (see above).
