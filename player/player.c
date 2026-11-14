@@ -1,0 +1,93 @@
+#include <math.h>
+#include "player.h"
+
+#define SPEED       5.0f
+#define MOUSE_SENS  0.003f
+#define GRAVITY    -20.0f
+#define JUMP_FORCE  8.0f
+#define EYE_HEIGHT  2.0f
+
+Player InitPlayer(void)
+{
+    Player p = { 0 };
+    p.camera.position   = (Vector3){ 0.0f, EYE_HEIGHT, 4.0f };
+    p.camera.target     = (Vector3){ 0.0f, EYE_HEIGHT, 0.0f };
+    p.camera.up         = (Vector3){ 0.0f, 1.0f, 0.0f };
+    p.camera.fovy       = 60.0f;
+    p.camera.projection = CAMERA_PERSPECTIVE;
+    p.isGrounded = true;
+    return p;
+}
+
+void UpdateLook(Player *p)
+{
+    Vector2 mouseDelta = GetMouseDelta();
+    p->yaw   -= mouseDelta.x * MOUSE_SENS;
+    p->pitch -= mouseDelta.y * MOUSE_SENS;
+
+    if (p->pitch >  1.5f) p->pitch =  1.5f;
+    if (p->pitch < -1.5f) p->pitch = -1.5f;
+}
+
+Vector3 GetForward(Player *p)
+{
+    return (Vector3){
+        cosf(p->pitch) * sinf(p->yaw),
+        sinf(p->pitch),
+        cosf(p->pitch) * cosf(p->yaw)
+    };
+}
+
+void UpdateMovement(Player *p, Vector3 forward, float dt)
+{
+    Vector3 move = { 0 };
+
+    if (IsKeyDown(KEY_W)) { move.x += forward.x; move.z += forward.z; }
+    if (IsKeyDown(KEY_S)) { move.x -= forward.x; move.z -= forward.z; }
+    if (IsKeyDown(KEY_A)) { move.x += forward.z; move.z -= forward.x; }
+    if (IsKeyDown(KEY_D)) { move.x -= forward.z; move.z += forward.x; }
+
+    float length = sqrtf(move.x*move.x + move.z*move.z);
+    if (length > 0.0f) {
+        move.x = (move.x / length) * SPEED;
+        move.z = (move.z / length) * SPEED;
+    }
+
+    p->camera.position.x += move.x * dt;
+    p->camera.position.z += move.z * dt;
+}
+
+void UpdateVertical(Player *p, float dt)
+{
+    if (IsKeyPressed(KEY_SPACE) && p->isGrounded) {
+        p->velocity.y = JUMP_FORCE;
+        p->isGrounded = false;
+    }
+
+    p->velocity.y += GRAVITY * dt;
+    p->camera.position.y += p->velocity.y * dt;
+
+    if (p->camera.position.y < EYE_HEIGHT) {
+        p->camera.position.y = EYE_HEIGHT;
+        p->velocity.y = 0.0f;
+        p->isGrounded = true;
+    }
+}
+
+void UpdateCameraTarget(Player *p, Vector3 forward)
+{
+    p->camera.target = (Vector3){
+        p->camera.position.x + forward.x,
+        p->camera.position.y + forward.y,
+        p->camera.position.z + forward.z
+    };
+}
+
+void UpdatePlayer(Player *p, float dt)
+{
+    UpdateLook(p);
+    Vector3 forward = GetForward(p);
+    UpdateMovement(p, forward, dt);
+    UpdateVertical(p, dt);
+    UpdateCameraTarget(p, forward);
+}

@@ -1,10 +1,13 @@
 CC = x86_64-w64-mingw32-gcc
 RAYLIB = raylib-5.5_win64_mingw-w64
-CFLAGS = -I $(RAYLIB)/include
+CFLAGS = -I. -I $(RAYLIB)/include
 LDFLAGS = -L $(RAYLIB)/lib -lraylib -lopengl32 -lgdi32 -lwinmm -static
 
-game.exe: main.c
-	$(CC) main.c -o game.exe $(CFLAGS) $(LDFLAGS)
+SRCS = main.c world/world.c player/player.c music/music.c window/window.c
+HDRS = world/world.h player/player.h music/music.h window/window.h
+
+game.exe: $(SRCS) $(HDRS)
+	$(CC) $(SRCS) -o game.exe $(CFLAGS) $(LDFLAGS)
 
 run: game.exe
 	./game.exe
