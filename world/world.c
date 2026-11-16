@@ -116,6 +116,17 @@ void InitWorld()
         LoadStraight();
         LoadBuilding();
         LoadCar();
+        LoadStraight();
+        LoadBuilding();
+        LoadCar();
+
+        InitFog(SKY_COLOR);
+        ApplyFog(&roadModel);
+        ApplyFog(&straightModel);
+        ApplyFog(&buildingModel);
+        ApplyFog(&car);
+
+        InitSnow();
 }
 
 void UnloadWorld(void)
@@ -124,6 +135,8 @@ void UnloadWorld(void)
     if (straightModel.meshCount > 0) UnloadModel(straightModel);
     if (buildingModel.meshCount > 0) UnloadModel(buildingModel);
     if (car.meshCount > 0) UnloadModel(car);
+    UnloadFog();
+    UnloadSnow();
 }
 
 void DrawStraight(Vector3 pos, float yaw)
@@ -177,10 +190,14 @@ void DrawWorld()
 
 void DrawFrame(Player *p)
 {
+    UpdateFog(p->camera.position);
+    UpdateSnow(p->camera.position, GetFrameTime());
+
     BeginDrawing();
         ClearBackground(SKY_COLOR);
         BeginMode3D(p->camera);
             DrawWorld();
+            DrawSnow(p->camera);   // after the world so it blends over it
         EndMode3D();
         DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Quit", 10, 10, 20, DARKGRAY);
         DrawFPS(10, 40);
