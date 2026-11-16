@@ -49,7 +49,7 @@ static float WrapAround(float value, float center)
     return value;
 }
 
-void InitSnow(void)
+void InitSnow()
 {
     CreateFlakeTexture();
     for (int i = 0; i < SNOW_COUNT; i++)
@@ -64,7 +64,7 @@ void UpdateSnow(Vector3 center, float dt)
         Flake *f = &flakes[i];
 
         f->pos.y -= f->speed * dt;
-        f->pos.x += (0.4f + 0.3f * sinf(snowTime + f->phase)) * dt;  // wind + sway
+        f->pos.x += (2.0f + 1.0f * sinf(snowTime + f->phase)) * dt;  // wind + sway
         f->pos.z += 0.2f * cosf(snowTime * 0.7f + f->phase) * dt;
 
         f->pos.x = WrapAround(f->pos.x, center.x);
@@ -92,7 +92,7 @@ void DrawSnow(Camera3D camera)
     rlEnableDepthMask();
 }
 
-void UnloadSnow(void)
+void UnloadSnow()
 {
     UnloadTexture(flakeTex);
 }

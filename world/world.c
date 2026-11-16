@@ -9,6 +9,7 @@
 #define ROAD_SIZE 30.0f
 #define BUILDING_SIZE 23.0f   // footprint of the building in world units
 #define BUILDING_GAP  0.0f    // space between the road edge and the building
+#define ROAD_SEGMENTS 4   // straight pieces per side
 
 #define CAR_PATH   "assets/cars/Car4.glb"
 #define CAR_SIZE 6.5f    // length of the car in world units
@@ -115,7 +116,7 @@ void InitWorld()
     };
         LoadStraight();
         LoadBuilding();
-        LoadCar();
+        
         LoadStraight();
         LoadBuilding();
         LoadCar();
@@ -145,6 +146,14 @@ void DrawStraight(Vector3 pos, float yaw)
                 (Vector3){ roadScale, roadScale, roadScale }, WHITE);
 }
 
+void DrawStraightRow(float dirX, float dirZ, float yaw)
+{
+    for (int i = 0; i < ROAD_SEGMENTS; i++) {
+        float dist = ROAD_SIZE / 2 + straightLen / 2 + i * straightLen;
+        DrawStraight((Vector3){ dirX * dist, 0, dirZ * dist }, yaw);
+    }
+}
+
 void DrawBuilding()
 {
     if (buildingModel.meshCount == 0) return;
@@ -161,14 +170,10 @@ void DrawRoadPieces()
 
     if (straightModel.meshCount == 0) return;
 
-    float off   = ROAD_SIZE / 2 + straightLen / 2;
-    float yawEW = 90.0f;   // east / west
-    float yawNS = 0.0f;    // north / south
-
-    DrawStraight((Vector3){  off, 0, 0 }, yawEW);
-    DrawStraight((Vector3){ -off, 0, 0 }, yawEW);
-    DrawStraight((Vector3){ 0, 0,  off }, yawNS);
-    DrawStraight((Vector3){ 0, 0, -off }, yawNS);
+    DrawStraightRow( 1,  0, 90.0f);   // east
+    DrawStraightRow(-1,  0, 90.0f);   // west
+    DrawStraightRow( 0,  1,  0.0f);   // south
+    DrawStraightRow( 0, -1,  0.0f);   // north
 }
 
 // yaw = 0 points the car along +z, yaw = 180 flips it the other way
