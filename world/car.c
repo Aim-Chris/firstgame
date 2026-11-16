@@ -7,11 +7,11 @@
 #define CAR_SIDE  9.0f    // distance from the road's center line to the car
 #define CAR_Y    -0.25f   // lowers the car onto the road surface (negative = down)
 
-static Model car;
-static float carScale = 1.0f;
-static bool  carAlongX;   // true if the raw model's long side runs along X
+Model car;
+float carScale = 1.0f;
+bool  carAlongX;   // true if the raw model's long side runs along X
 
-static void LoadCar(void)
+void LoadCar()
 {
     car = LoadModel(CAR_PATH);
     if (car.meshCount == 0) {
@@ -33,14 +33,14 @@ static void LoadCar(void)
 }
 
 // Call after InitFog, since this applies the fog shader to the model
-void InitCar(void)
+void InitCar()
 {
     LoadCar();
     ApplyFog(&car);
 }
 
 // yaw = 0 points the car along +z, yaw = 180 flips it the other way
-static void DrawCar(Vector3 pos, float yaw)
+void DrawCar(Vector3 pos, float yaw)
 {
     if (car.meshCount == 0) return;
 
@@ -50,12 +50,12 @@ static void DrawCar(Vector3 pos, float yaw)
 }
 
 // All the cars in the world. Add more DrawCar calls here.
-void DrawCars(void)
+void DrawCars()
 {
     DrawCar((Vector3){ CAR_SIDE, CAR_Y, ROAD_SIZE / 2 + 4.0f }, 0.0f);
 }
 
-void UnloadCar(void)
+void UnloadCar()
 {
     if (car.meshCount > 0) UnloadModel(car);
 }

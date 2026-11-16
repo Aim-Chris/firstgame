@@ -4,25 +4,24 @@
 
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
 
-
-
-
 void InitWorld()
 {
     InitFog(SKY_COLOR);   // must come first, the others apply the fog shader
     InitRoad();
     InitBuilding();
+    InitSchool();
     InitCar();
     InitSnow();
 }
 
-void UnloadWorld(void)
+void UnloadWorld()
 {
     UnloadRoad();
     UnloadBuilding();
     UnloadCar();
     UnloadSnow();
     UnloadFog();
+    UnloadSchool();
 }
 
 
@@ -31,12 +30,16 @@ void DrawWorld()
     DrawRoadPieces();
     DrawBuilding();
     DrawCars();
+    DrawSchool();
 }
 
 void DrawFrame(Player *p)
 {
     UpdateFog(p->camera.position);
     UpdateSnow(p->camera.position, GetFrameTime());
+        if (IsKeyPressed(KEY_P))
+        TraceLog(LOG_INFO, "POS: x = %.1f  z = %.1f",
+                 p->camera.position.x, p->camera.position.z);
 
     BeginDrawing();
         ClearBackground(SKY_COLOR);

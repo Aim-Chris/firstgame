@@ -3,24 +3,33 @@
 
 #define ROAD_SIZE 30.0f
 
-void DrawWorld(void);
+void DrawWorld();
 void DrawFrame(Player *p);
-void InitWorld(void);
+void InitWorld();
 void UnloadWorld();
+
 void InitFog(Color color);
 void ApplyFog(Model *model);
 void UpdateFog(Vector3 cameraPos);
-void UnloadFog(void);
-void InitSnow(void);
+void UnloadFog();
+
+void InitSnow();
 void UpdateSnow(Vector3 center, float dt);
 void DrawSnow(Camera3D camera);
-void UnloadSnow(void);
-void InitBuilding(void);
-void DrawBuilding(void);
-void UnloadBuilding(void);
-void InitRoad(void);
-void DrawRoadPieces(void);
-void UnloadRoad(void);
-void InitCar(void);
-void DrawCars(void);
-void UnloadCar(void);
+void UnloadSnow();
+
+void InitBuilding();
+void DrawBuilding();
+void UnloadBuilding();
+
+void InitRoad();
+void DrawRoadPieces();
+void UnloadRoad();
+
+void InitCar();
+void DrawCars();
+void UnloadCar();
+
+void InitSchool();
+void DrawSchool();
+void UnloadSchool();

@@ -2,7 +2,7 @@
 #include <raymath.h>
 #include <world/world.h>
 
-#define FOG_DENSITY 0.05f
+#define FOG_DENSITY 0.03f
 
 Shader fogShader;
 int    camPosLoc;
@@ -67,7 +67,7 @@ void UpdateFog(Vector3 cameraPos)
     SetShaderValue(fogShader, camPosLoc, &cameraPos, SHADER_UNIFORM_VEC3);
 }
 
-void UnloadFog(void)
+void UnloadFog()
 {
     UnloadShader(fogShader);
 }

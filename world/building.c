@@ -6,11 +6,11 @@
 #define BUILDING_SIZE 23.0f   // footprint of the building in world units
 #define BUILDING_GAP  0.0f    // space between the road edge and the building
 
-static Model   buildingModel;
-static float   buildingScale = 1.0f;
-static Vector3 buildingOffset;   // centers the model and sets its bottom at y = 0
+Model   buildingModel;
+float   buildingScale = 1.0f;
+Vector3 buildingOffset;   // centers the model and sets its bottom at y = 0
 
-static void LoadBuilding(void)
+void LoadBuilding()
 {
     buildingModel = LoadModel(BUILDING_PATH);
     if (buildingModel.meshCount == 0) {
@@ -32,13 +32,13 @@ static void LoadBuilding(void)
 }
 
 // Call after InitFog, since this applies the fog shader to the model
-void InitBuilding(void)
+void InitBuilding()
 {
     LoadBuilding();
     ApplyFog(&buildingModel);
 }
 
-void DrawBuilding(void)
+void DrawBuilding()
 {
     if (buildingModel.meshCount == 0) return;
 
@@ -48,7 +48,7 @@ void DrawBuilding(void)
     DrawModel(buildingModel, pos, buildingScale, WHITE);
 }
 
-void UnloadBuilding(void)
+void UnloadBuilding()
 {
     if (buildingModel.meshCount > 0) UnloadModel(buildingModel);
 }

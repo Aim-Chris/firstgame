@@ -16,23 +16,23 @@ typedef struct {
     float   phase;   // offsets the sideways sway
 } Flake;
 
-static Flake     flakes[SNOW_COUNT];
-static Texture2D flakeTex;
-static float     snowTime;
+Flake     flakes[SNOW_COUNT];
+Texture2D flakeTex;
+float     snowTime;
 
-static float RandRange(float min, float max)
+float RandRange(float min, float max)
 {
     return min + (max - min) * (GetRandomValue(0, 10000) / 10000.0f);
 }
 
-static void CreateFlakeTexture(void)
+void CreateFlakeTexture()
 {
     Image img = GenImageGradientRadial(32, 32, 0.0f, WHITE, (Color){ 255, 255, 255, 0 });
     flakeTex = LoadTextureFromImage(img);
     UnloadImage(img);
 }
 
-static void RespawnFlake(Flake *f, Vector3 center, bool anywhereVertically)
+void RespawnFlake(Flake *f, Vector3 center, bool anywhereVertically)
 {
     f->pos.x = center.x + RandRange(-SNOW_RANGE, SNOW_RANGE);
     f->pos.z = center.z + RandRange(-SNOW_RANGE, SNOW_RANGE);
@@ -42,7 +42,7 @@ static void RespawnFlake(Flake *f, Vector3 center, bool anywhereVertically)
 }
 
 // Keeps a flake inside the box around the camera by wrapping it to the other side
-static float WrapAround(float value, float center)
+float WrapAround(float value, float center)
 {
     if (value - center >  SNOW_RANGE) return value - 2 * SNOW_RANGE;
     if (value - center < -SNOW_RANGE) return value + 2 * SNOW_RANGE;

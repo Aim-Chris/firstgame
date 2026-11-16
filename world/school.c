@@ -1,0 +1,64 @@
+#include <raylib.h>
+#include <raymath.h>
+#include <world/world.h>
+
+#define SCHOOL_PATH "assets/buildings/school.glb"
+#define SCHOOL_SIZE 60.0f   // length of the longest side, in world units
+#define SCHOOL_GAP  -0.05f   // space between the road edge and the school (negative = overlap)
+#define SCHOOL_YAW  180.0f  // the door is on the +z side at 0
+#define SCHOOL_SX   -1      // which corner of the junction: +1 or -1 on each axis
+#define SCHOOL_SZ    1
+
+Model school;
+float schoolScale = 1.0f;
+float schoolWidth;   // footprint along x, after scaling
+float schoolDepth;   // footprint along z, after scaling
+
+void LoadSchool()
+{
+    school = LoadModel(SCHOOL_PATH);
+    if (school.meshCount == 0) {
+        TraceLog(LOG_WARNING, "Could not load model: %s", SCHOOL_PATH);
+        return;
+    }
+
+    BoundingBox b = GetModelBoundingBox(school);
+    float sizeX = b.max.x - b.min.x;
+    float sizeZ = b.max.z - b.min.z;
+    float biggest = (sizeX > sizeZ) ? sizeX : sizeZ;
+
+    schoolScale = SCHOOL_SIZE / biggest;
+    schoolWidth = sizeX * schoolScale;
+    schoolDepth = sizeZ * schoolScale;
+
+    // Center on its origin with the bottom at y = 0, so rotating it is safe
+    school.transform = MatrixTranslate(-(b.min.x + b.max.x) / 2,
+                                       -b.min.y,
+                                       -(b.min.z + b.max.z) / 2);
+}
+
+// Call after InitFog, since this applies the fog shader to the model
+void InitSchool()
+{
+    LoadSchool();
+    ApplyFog(&school);
+}
+
+void DrawSchool()
+{
+    if (school.meshCount == 0) return;
+
+    Vector3 pos = {
+        SCHOOL_SX * (ROAD_SIZE / 2 + SCHOOL_GAP + schoolWidth / 2),
+        0,
+        SCHOOL_SZ * (ROAD_SIZE / 2 + SCHOOL_GAP + schoolDepth / 2)
+    };
+
+    DrawModelEx(school, pos, (Vector3){ 0, 1, 0 }, SCHOOL_YAW,
+                (Vector3){ schoolScale, schoolScale, schoolScale }, WHITE);
+}
+
+void UnloadSchool()
+{
+    if (school.meshCount > 0) UnloadModel(school);
+}

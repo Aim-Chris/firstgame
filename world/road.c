@@ -6,15 +6,15 @@
 #define STRAIGHT_PATH "assets/road/road_1_straight1.glb"
 #define ROAD_SEGMENTS 8   // straight pieces per side
 
-static Model   roadModel;
-static Vector3 roadPos;
-static float   roadScale = 1.0f;
+Model   roadModel;
+Vector3 roadPos;
+float   roadScale = 1.0f;
 
-static Model   straightModel;
-static float   straightLen;      // length in world units, after scaling
-static bool    straightAlongX;   // true if the raw model runs along X
+Model   straightModel;
+float   straightLen;      // length in world units, after scaling
+bool    straightAlongX;   // true if the raw model runs along X
 
-static void LoadJunction(void)
+void LoadJunction()
 {
     roadModel = LoadModel(ROAD_PATH);
     if (roadModel.meshCount == 0) {
@@ -36,7 +36,7 @@ static void LoadJunction(void)
     };
 }
 
-static void LoadStraight(void)   // needs roadScale, so call after LoadJunction
+void LoadStraight()   // needs roadScale, so call after LoadJunction
 {
     straightModel = LoadModel(STRAIGHT_PATH);
     if (straightModel.meshCount == 0) {
@@ -58,7 +58,7 @@ static void LoadStraight(void)   // needs roadScale, so call after LoadJunction
 }
 
 // Call after InitFog, since this applies the fog shader to the models
-void InitRoad(void)
+void InitRoad()
 {
     LoadJunction();
     if (roadModel.meshCount == 0) return;
@@ -69,14 +69,14 @@ void InitRoad(void)
     ApplyFog(&straightModel);
 }
 
-static void DrawStraight(Vector3 pos, float yaw)
+void DrawStraight(Vector3 pos, float yaw)
 {
     DrawModelEx(straightModel, pos, (Vector3){ 0, 1, 0 }, yaw,
                 (Vector3){ roadScale, roadScale, roadScale }, WHITE);
 }
 
 // Draws a row of straight pieces going outward from the junction
-static void DrawStraightRow(float dirX, float dirZ, float yaw)
+void DrawStraightRow(float dirX, float dirZ, float yaw)
 {
     for (int i = 0; i < ROAD_SEGMENTS; i++) {
         float dist = ROAD_SIZE / 2 + straightLen / 2 + i * straightLen;
@@ -84,7 +84,7 @@ static void DrawStraightRow(float dirX, float dirZ, float yaw)
     }
 }
 
-void DrawRoadPieces(void)
+void DrawRoadPieces()
 {
     if (roadModel.meshCount == 0) return;
 
@@ -98,7 +98,7 @@ void DrawRoadPieces(void)
     DrawStraightRow( 0, -1,  0.0f);   // north
 }
 
-void UnloadRoad(void)
+void UnloadRoad()
 {
     if (roadModel.meshCount > 0) UnloadModel(roadModel);
     if (straightModel.meshCount > 0) UnloadModel(straightModel);
