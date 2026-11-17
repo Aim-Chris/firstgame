@@ -1,17 +1,38 @@
 #include <math.h>
-#include "player.h"
 #include <world/world.h>
+#include "player.h"
 
-#define SPEED       10.0f
-#define MOUSE_SENS  0.003f
-#define GRAVITY    -20.0f
-#define JUMP_FORCE  8.0f
-#define PLAYER_RADIUS 0.5f
+// Speeds, in world units per second
+#define RUN_SPEED       10.0f
+#define WALK_SPEED       4.0f   // hold Left Shift
+#define CROUCH_SPEED     3.4f   // hold Left Ctrl
 
+// Source-engine style feel
+#define ACCELERATE      30.0f   // how fast you reach full speed on the ground
+#define AIR_ACCELERATE  10.0f
+#define AIR_CAP          1.4f   // how fast you can steer from a standstill in the air
+#define FRICTION         20.0f   // how fast you slow down on the ground
+#define STOP_SPEED       3.4f   // below this speed, friction stops you faster
+
+#define MOUSE_SENS       0.003f
+#define GRAVITY         -20.0f
+#define JUMP_FORCE       8.0f
+
+#define CROUCH_EYE_HEIGHT 1.1f
+#define EYE_ANIM_SPEED   14.0f  // how fast the camera moves between standing and crouching
+
+#define PLAYER_RADIUS    0.5f
+
+#define HUD_FONT    20
+#define HUD_PAD     10
+#define HUD_MARGIN  10
+#define HUD_LINE    26
 
 Player InitPlayer(void)
 {
     Player p = { 0 };
+    p.feetY      = 0.0f;
+    p.eyeHeight  = EYE_HEIGHT;
     p.camera.position   = (Vector3){ 0.0f, EYE_HEIGHT, 4.0f };
     p.camera.target     = (Vector3){ 0.0f, EYE_HEIGHT, 0.0f };
     p.camera.up         = (Vector3){ 0.0f, 1.0f, 0.0f };
@@ -20,6 +41,8 @@ Player InitPlayer(void)
     p.isGrounded = true;
     return p;
 }
+
+// ---------- Looking ----------
 
 void UpdateLook(Player *p)
 {
@@ -40,12 +63,22 @@ Vector3 GetForward(Player *p)
     };
 }
 
-static bool IsBlocked(float x, float z)
+// ---------- Crouch ----------
+
+static void UpdateCrouch(Player *p, float dt)
 {
-    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, PLAYER_RADIUS);
+    p->crouching = IsKeyDown(KEY_LEFT_CONTROL);
+
+    float target = p->crouching ? CROUCH_EYE_HEIGHT : EYE_HEIGHT;
+    float t = EYE_ANIM_SPEED * dt;
+    if (t > 1.0f) t = 1.0f;
+    p->eyeHeight += (target - p->eyeHeight) * t;   // smooth, not a snap
 }
 
-void UpdateMovement(Player *p, Vector3 forward, float dt)
+// ---------- Ground and air movement ----------
+
+// The direction the keys are asking for, length 1 (or 0 with no keys)
+static Vector3 GetWishDir(Vector3 forward)
 {
     Vector3 move = { 0 };
 
@@ -54,41 +87,116 @@ void UpdateMovement(Player *p, Vector3 forward, float dt)
     if (IsKeyDown(KEY_A)) { move.x += forward.z; move.z -= forward.x; }
     if (IsKeyDown(KEY_D)) { move.x -= forward.z; move.z += forward.x; }
 
-    float length = sqrtf(move.x*move.x + move.z*move.z);
+    float length = sqrtf(move.x * move.x + move.z * move.z);
     if (length > 0.0f) {
-        move.x = (move.x / length) * SPEED;
-        move.z = (move.z / length) * SPEED;
+        move.x /= length;
+        move.z /= length;
     }
-
-    float nextX = p->camera.position.x + move.x * dt;
-    if (!IsBlocked(nextX, p->camera.position.z))
-        p->camera.position.x = nextX;
-
-    float nextZ = p->camera.position.z + move.z * dt;
-    if (!IsBlocked(p->camera.position.x, nextZ))
-        p->camera.position.z = nextZ;
-    
+    return move;
 }
 
-void UpdateVertical(Player *p, float dt)
+static float GetWishSpeed(Player *p)
+{
+    if (p->crouching)               return CROUCH_SPEED;
+    if (IsKeyDown(KEY_LEFT_SHIFT))  return WALK_SPEED;
+    return RUN_SPEED;
+}
+
+// Slows the player down while on the ground
+static void ApplyFriction(Player *p, float dt)
+{
+    float speed = sqrtf(p->velocity.x * p->velocity.x + p->velocity.z * p->velocity.z);
+    if (speed < 0.001f) {
+        p->velocity.x = 0.0f;
+        p->velocity.z = 0.0f;
+        return;
+    }
+
+    float control = (speed < STOP_SPEED) ? STOP_SPEED : speed;
+    float newSpeed = speed - control * FRICTION * dt;
+    if (newSpeed < 0.0f) newSpeed = 0.0f;
+
+    float scale = newSpeed / speed;
+    p->velocity.x *= scale;
+    p->velocity.z *= scale;
+}
+
+// Adds speed toward wishDir, but never past the target speed in that direction.
+// "cap" limits the target (used in the air for the limited steering).
+static void Accelerate(Player *p, Vector3 wishDir, float wishSpeed,
+                       float cap, float accel, float dt)
+{
+    float target  = (wishSpeed < cap) ? wishSpeed : cap;
+    float current = p->velocity.x * wishDir.x + p->velocity.z * wishDir.z;
+    float add     = target - current;
+    if (add <= 0.0f) return;
+
+    float accelSpeed = accel * wishSpeed * dt;
+    if (accelSpeed > add) accelSpeed = add;
+
+    p->velocity.x += accelSpeed * wishDir.x;
+    p->velocity.z += accelSpeed * wishDir.z;
+}
+
+static void UpdateVelocity(Player *p, Vector3 wishDir, float dt)
+{
+    float wishSpeed = GetWishSpeed(p);
+
+    if (p->isGrounded) {
+        ApplyFriction(p, dt);
+        Accelerate(p, wishDir, wishSpeed, wishSpeed, ACCELERATE, dt);
+    } else {
+        Accelerate(p, wishDir, wishSpeed, AIR_CAP, AIR_ACCELERATE, dt);
+    }
+}
+
+// ---------- Collision and movement ----------
+
+static bool IsBlocked(float x, float z)
+{
+    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, PLAYER_RADIUS);
+}
+
+// Each axis separately, so you slide along walls instead of sticking to them
+static void MoveHorizontal(Player *p, float dt)
+{
+    float nextX = p->camera.position.x + p->velocity.x * dt;
+    if (IsBlocked(nextX, p->camera.position.z)) p->velocity.x = 0.0f;
+    else p->camera.position.x = nextX;
+
+    float nextZ = p->camera.position.z + p->velocity.z * dt;
+    if (IsBlocked(p->camera.position.x, nextZ)) p->velocity.z = 0.0f;
+    else p->camera.position.z = nextZ;
+}
+
+// ---------- Jumping and gravity ----------
+
+static void UpdateJump(Player *p)
 {
     if (IsKeyPressed(KEY_SPACE) && p->isGrounded) {
         p->velocity.y = JUMP_FORCE;
         p->isGrounded = false;
     }
+}
 
+static void UpdateGravity(Player *p, float dt)
+{
     p->velocity.y += GRAVITY * dt;
-    p->camera.position.y += p->velocity.y * dt;
+    p->feetY += p->velocity.y * dt;
 
-    if (p->camera.position.y < EYE_HEIGHT) {
-        p->camera.position.y = EYE_HEIGHT;
+    if (p->feetY <= 0.0f) {
+        p->feetY = 0.0f;
         p->velocity.y = 0.0f;
         p->isGrounded = true;
     }
 }
 
-void UpdateCameraTarget(Player *p, Vector3 forward)
+// ---------- Camera ----------
+
+static void UpdatePlayerCamera(Player *p, Vector3 forward)
 {
+    p->camera.position.y = p->feetY + p->eyeHeight;
+
     p->camera.target = (Vector3){
         p->camera.position.x + forward.x,
         p->camera.position.y + forward.y,
@@ -96,29 +204,29 @@ void UpdateCameraTarget(Player *p, Vector3 forward)
     };
 }
 
+// ---------- Main update ----------
+
 void UpdatePlayer(Player *p, float dt)
 {
     UpdateLook(p);
     Vector3 forward = GetForward(p);
-    UpdateMovement(p, forward, dt);
-    UpdateVertical(p, dt);
-    UpdateCameraTarget(p, forward);
+
+    UpdateCrouch(p, dt);
+    UpdateJump(p);   // before friction, so the jump frame doesn't lose speed
+    UpdateVelocity(p, GetWishDir(forward), dt);
+    MoveHorizontal(p, dt);
+    UpdateGravity(p, dt);
+    UpdatePlayerCamera(p, forward);
 }
 
-#define HUD_FONT    20
-#define HUD_PAD     10
-#define HUD_MARGIN  10
-#define HUD_LINE    26
+// ---------- HUD ----------
 
 void DrawPlayerCoords(Player *p)
 {
     const char *labels[3] = { "X", "Y", "Z" };
-    float       values[3] = { p->camera.position.x,
-                              p->camera.position.y - EYE_HEIGHT,   // feet, not eyes
-                              p->camera.position.z };
+    float       values[3] = { p->camera.position.x, p->feetY, p->camera.position.z };
     Color       colors[3] = { RED, GREEN, SKYBLUE };
 
-    // Fixed width from the widest possible line, so the box doesn't jitter
     int w = MeasureText("X: -000.0", HUD_FONT) + HUD_PAD * 2;
     int h = HUD_LINE * 3 + HUD_PAD * 2 - (HUD_LINE - HUD_FONT);
     int x = GetScreenWidth() - w - HUD_MARGIN;
