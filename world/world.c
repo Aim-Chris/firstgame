@@ -1,5 +1,6 @@
 #include <raylib.h>
 #include <raymath.h>
+#include <player/player.h>
 #include "world.h"
 
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
@@ -47,6 +48,7 @@ void DrawFrame(Player *p)
             DrawWorld();
             DrawSnow(p->camera);   // after the world so it blends over it
         EndMode3D();
+        DrawPlayerCoords(p);
         DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Quit", 10, 10, 20, DARKGRAY);
         DrawFPS(10, 40);
     EndDrawing();

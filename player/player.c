@@ -5,7 +5,7 @@
 #define MOUSE_SENS  0.003f
 #define GRAVITY    -20.0f
 #define JUMP_FORCE  8.0f
-#define EYE_HEIGHT  2.0f
+
 
 Player InitPlayer(void)
 {
@@ -90,4 +90,31 @@ void UpdatePlayer(Player *p, float dt)
     UpdateMovement(p, forward, dt);
     UpdateVertical(p, dt);
     UpdateCameraTarget(p, forward);
+}
+
+#define HUD_FONT    20
+#define HUD_PAD     10
+#define HUD_MARGIN  10
+#define HUD_LINE    26
+
+void DrawPlayerCoords(Player *p)
+{
+    const char *labels[3] = { "X", "Y", "Z" };
+    float       values[3] = { p->camera.position.x,
+                              p->camera.position.y - EYE_HEIGHT,   // feet, not eyes
+                              p->camera.position.z };
+    Color       colors[3] = { RED, GREEN, SKYBLUE };
+
+    // Fixed width from the widest possible line, so the box doesn't jitter
+    int w = MeasureText("X: -000.0", HUD_FONT) + HUD_PAD * 2;
+    int h = HUD_LINE * 3 + HUD_PAD * 2 - (HUD_LINE - HUD_FONT);
+    int x = GetScreenWidth() - w - HUD_MARGIN;
+    int y = HUD_MARGIN;
+
+    DrawRectangle(x, y, w, h, Fade(BLACK, 0.55f));
+    DrawRectangleLines(x, y, w, h, Fade(WHITE, 0.4f));
+
+    for (int i = 0; i < 3; i++)
+        DrawText(TextFormat("%s: %.1f", labels[i], values[i]),
+                 x + HUD_PAD, y + HUD_PAD + i * HUD_LINE, HUD_FONT, colors[i]);
 }
