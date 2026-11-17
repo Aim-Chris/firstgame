@@ -6,10 +6,14 @@
 #define CAR_SIZE  6.5f    // length of the car in world units
 #define CAR_SIDE  9.0f    // distance from the road's center line to the car
 #define CAR_Y    -0.25f   // lowers the car onto the road surface (negative = down)
+#define CAR_X    CAR_SIDE
+#define CAR_Z    (ROAD_SIZE / 2 + 4.0f)
+#define CAR_YAW  0.0f      // keep this 0 or 180, see the note below
 
 Model car;
 float carScale = 1.0f;
 bool  carAlongX;   // true if the raw model's long side runs along X
+float carWidth;    // side-to-side size in world units, after scaling
 
 void LoadCar()
 {
@@ -25,6 +29,7 @@ void LoadCar()
 
     carAlongX = (sizeX >= sizeZ);
     carScale  = CAR_SIZE / (carAlongX ? sizeX : sizeZ);
+    carWidth = (carAlongX ? sizeZ : sizeX) * carScale;
 
     // Center the car on its origin with its wheels at y = 0
     car.transform = MatrixTranslate(-(b.min.x + b.max.x) / 2,
@@ -58,4 +63,16 @@ void DrawCars()
 void UnloadCar()
 {
     if (car.meshCount > 0) UnloadModel(car);
+}
+
+// True if a player of this radius standing at (x, z) would be inside the car
+bool CarBlocks(float x, float z, float radius)
+{
+    if (car.meshCount == 0) return false;
+
+    float halfX = carWidth / 2;   // the car's long side runs along z
+    float halfZ = CAR_SIZE / 2;
+
+    return x > CAR_X - halfX - radius && x < CAR_X + halfX + radius &&
+           z > CAR_Z - halfZ - radius && z < CAR_Z + halfZ + radius;
 }

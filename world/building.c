@@ -5,10 +5,12 @@
 #define BUILDING_PATH "assets/buildings/flat_square_concrete.glb"
 #define BUILDING_SIZE 23.0f   // footprint of the building in world units
 #define BUILDING_GAP  0.0f    // space between the road edge and the building
+#define CORNER_CENTER (ROAD_SIZE / 2 + BUILDING_GAP + BUILDING_SIZE / 2)
 
 Model   buildingModel;
 float   buildingScale = 1.0f;
 Vector3 buildingOffset;   // centers the model and sets its bottom at y = 0
+float boxMinX, boxMaxX, boxMinZ, boxMaxZ;
 
 void LoadBuilding()
 {
@@ -29,6 +31,13 @@ void LoadBuilding()
         -b.min.y * buildingScale,                    // bottom sits on the ground
         -(b.min.z + b.max.z) / 2 * buildingScale
     };
+
+    float halfX = sizeX * buildingScale / 2;
+    float halfZ = sizeZ * buildingScale / 2;
+    boxMinX = CORNER_CENTER - halfX;
+    boxMaxX = CORNER_CENTER + halfX;
+    boxMinZ = CORNER_CENTER - halfZ;
+    boxMaxZ = CORNER_CENTER + halfZ;
 }
 
 // Call after InitFog, since this applies the fog shader to the model
@@ -42,8 +51,8 @@ void DrawBuilding()
 {
     if (buildingModel.meshCount == 0) return;
 
-    float c = ROAD_SIZE / 2 + BUILDING_GAP + BUILDING_SIZE / 2;  // corner center
-    Vector3 pos = { c + buildingOffset.x, buildingOffset.y, c + buildingOffset.z };
+    Vector3 pos = { CORNER_CENTER + buildingOffset.x, buildingOffset.y,
+                    CORNER_CENTER + buildingOffset.z };
 
     DrawModel(buildingModel, pos, buildingScale, WHITE);
 }
@@ -51,4 +60,13 @@ void DrawBuilding()
 void UnloadBuilding()
 {
     if (buildingModel.meshCount > 0) UnloadModel(buildingModel);
+}
+
+// True if a player of this radius standing at (x, z) would be inside the building
+bool BuildingBlocks(float x, float z, float radius)
+{
+    if (buildingModel.meshCount == 0) return false;
+
+    return x > boxMinX - radius && x < boxMaxX + radius &&
+           z > boxMinZ - radius && z < boxMaxZ + radius;
 }

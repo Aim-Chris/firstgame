@@ -1,10 +1,12 @@
 #include <math.h>
 #include "player.h"
+#include <world/world.h>
 
 #define SPEED       10.0f
 #define MOUSE_SENS  0.003f
 #define GRAVITY    -20.0f
 #define JUMP_FORCE  8.0f
+#define PLAYER_RADIUS 0.5f
 
 
 Player InitPlayer(void)
@@ -38,6 +40,11 @@ Vector3 GetForward(Player *p)
     };
 }
 
+static bool IsBlocked(float x, float z)
+{
+    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, PLAYER_RADIUS);
+}
+
 void UpdateMovement(Player *p, Vector3 forward, float dt)
 {
     Vector3 move = { 0 };
@@ -53,8 +60,14 @@ void UpdateMovement(Player *p, Vector3 forward, float dt)
         move.z = (move.z / length) * SPEED;
     }
 
-    p->camera.position.x += move.x * dt;
-    p->camera.position.z += move.z * dt;
+    float nextX = p->camera.position.x + move.x * dt;
+    if (!IsBlocked(nextX, p->camera.position.z))
+        p->camera.position.x = nextX;
+
+    float nextZ = p->camera.position.z + move.z * dt;
+    if (!IsBlocked(p->camera.position.x, nextZ))
+        p->camera.position.z = nextZ;
+    
 }
 
 void UpdateVertical(Player *p, float dt)

@@ -33,3 +33,6 @@ void UnloadCar();
 void InitSchool();
 void DrawSchool();
 void UnloadSchool();
+
+bool BuildingBlocks(float x, float z, float radius);
+bool CarBlocks(float x, float z, float radius);
