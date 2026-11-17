@@ -1,6 +1,7 @@
 #include <raylib.h>
 #include <raymath.h>
 #include <player/player.h>
+#include <rlgl.h>
 #include "world.h"
 
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
@@ -34,8 +35,22 @@ void DrawWorld()
     DrawSchool();
 }
 
+static bool showBoxes = false;   // toggled with G
+
+static void DrawCollisionBoxes(void)
+{
+    rlDrawRenderBatchActive();    // flush, so the depth setting only affects the boxes
+    rlDisableDepthTest();         // draw through walls
+    DrawBuildingBox();
+    DrawCarBox();
+    rlDrawRenderBatchActive();
+    rlEnableDepthTest();
+}
+
 void DrawFrame(Player *p)
 {
+    if (IsKeyPressed(KEY_G)) showBoxes = !showBoxes;
+
     UpdateFog(p->camera.position);
     UpdateSnow(p->camera.position, GetFrameTime());
         if (IsKeyPressed(KEY_P))
@@ -47,6 +62,7 @@ void DrawFrame(Player *p)
         BeginMode3D(p->camera);
             DrawWorld();
             DrawSnow(p->camera);   // after the world so it blends over it
+            if (showBoxes) DrawCollisionBoxes();
         EndMode3D();
         DrawPlayerCoords(p);
         DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Quit", 10, 10, 20, DARKGRAY);

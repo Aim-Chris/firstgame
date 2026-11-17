@@ -22,6 +22,8 @@ A simple first-person 3D game prototype built from scratch using [Raylib](https:
 | **M** | Pause / resume music |
 | **N** | Skip to the next track |
 | **ESC** | Close the game |
+| **CTRL**| Crounch |
+| **G** | Toggle Collison boxes |
 
 ## Requirements
 - Windows 10/11 to run the game (built from WSL2 / Ubuntu with MinGW)

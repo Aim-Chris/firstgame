@@ -152,23 +152,22 @@ static void UpdateVelocity(Player *p, Vector3 wishDir, float dt)
 
 // ---------- Collision and movement ----------
 
-static bool IsBlocked(float x, float z)
+static bool IsBlocked(float x, float z, float feetY)
 {
-    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, PLAYER_RADIUS);
+    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, feetY, PLAYER_RADIUS);
 }
 
 // Each axis separately, so you slide along walls instead of sticking to them
 static void MoveHorizontal(Player *p, float dt)
 {
     float nextX = p->camera.position.x + p->velocity.x * dt;
-    if (IsBlocked(nextX, p->camera.position.z)) p->velocity.x = 0.0f;
+    if (IsBlocked(nextX, p->camera.position.z, p->feetY)) p->velocity.x = 0.0f;
     else p->camera.position.x = nextX;
 
     float nextZ = p->camera.position.z + p->velocity.z * dt;
-    if (IsBlocked(p->camera.position.x, nextZ)) p->velocity.z = 0.0f;
+    if (IsBlocked(p->camera.position.x, nextZ, p->feetY)) p->velocity.z = 0.0f;
     else p->camera.position.z = nextZ;
 }
-
 // ---------- Jumping and gravity ----------
 
 static void UpdateJump(Player *p)
@@ -181,11 +180,17 @@ static void UpdateJump(Player *p)
 
 static void UpdateGravity(Player *p, float dt)
 {
+    // Ground is the floor, or the top of the car if you're above it
+    float ground = CarTopAt(p->camera.position.x, p->camera.position.z, 0.0f);
+
+    // Walked off an edge: you're no longer grounded
+    if (p->feetY > ground + 0.01f) p->isGrounded = false;
+
     p->velocity.y += GRAVITY * dt;
     p->feetY += p->velocity.y * dt;
 
-    if (p->feetY <= 0.0f) {
-        p->feetY = 0.0f;
+    if (p->feetY <= ground) {
+        p->feetY = ground;
         p->velocity.y = 0.0f;
         p->isGrounded = true;
     }
