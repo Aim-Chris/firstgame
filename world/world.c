@@ -3,6 +3,7 @@
 #include <player/player.h>
 #include <rlgl.h>
 #include "world.h"
+#include <items/item.h>
 
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
 
@@ -14,6 +15,7 @@ void InitWorld()
     InitSchool();
     InitCar();
     InitSnow();
+    InitPistol();
 }
 
 void UnloadWorld()
@@ -24,6 +26,7 @@ void UnloadWorld()
     UnloadSnow();
     UnloadFog();
     UnloadSchool();
+    UnloadItems();
 }
 
 
@@ -33,6 +36,7 @@ void DrawWorld()
     DrawBuilding();
     DrawCars();
     DrawSchool();
+    DrawItems();
 }
 
 static bool showBoxes = false;   // toggled with G
@@ -53,6 +57,7 @@ void DrawFrame(Player *p)
 
     UpdateFog(p->camera.position);
     UpdateSnow(p->camera.position, GetFrameTime());
+    UpdateItems(p->camera.position, GetFrameTime());
         if (IsKeyPressed(KEY_P))
         TraceLog(LOG_INFO, "POS: x = %.1f  z = %.1f",
                  p->camera.position.x, p->camera.position.z);
@@ -64,6 +69,9 @@ void DrawFrame(Player *p)
             DrawSnow(p->camera);   // after the world so it blends over it
             if (showBoxes) DrawCollisionBoxes();
         EndMode3D();
+        DrawHeldItem();
+        DrawWeaponHud();
+        DrawItemPrompt();
         DrawPlayerCoords(p);
         DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Quit", 10, 10, 20, DARKGRAY);
         DrawFPS(10, 40);
