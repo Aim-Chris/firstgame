@@ -11,7 +11,7 @@ int main(int argc, char *argv[])
     InitWindow(1920, 1080, "Silent Hill");
     InitWorld();
     DisableCursor();
-    SetTargetFPS(500);
+    SetTargetFPS(300);
 
     Player player = InitPlayer();
     Music music = InitMusic(MUSIC_PATH);
