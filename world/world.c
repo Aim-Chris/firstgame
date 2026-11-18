@@ -13,6 +13,7 @@ void InitWorld()
     InitRoad();
     InitBuilding();
     InitSchool();
+    InitGasStation();
     InitCar();
     InitSnow();
     InitPistol();
@@ -26,6 +27,7 @@ void UnloadWorld()
     UnloadSnow();
     UnloadFog();
     UnloadSchool();
+    UnloadGasStation();
     UnloadItems();
 }
 
@@ -36,6 +38,7 @@ void DrawWorld()
     DrawBuilding();
     DrawCars();
     DrawSchool();
+    DrawGasStation();
     DrawItems();
 }
 

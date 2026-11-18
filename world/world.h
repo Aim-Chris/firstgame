@@ -40,3 +40,7 @@ bool  CarBlocks(float x, float z, float feetY, float radius);
 void DrawBuildingBox(void);
 void DrawCarBox(void);
 float CarTopAt(float x, float z, float radius);
+
+void InitGasStation();
+void DrawGasStation();
+void UnloadGasStation();
