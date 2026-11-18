@@ -44,3 +44,7 @@ float CarTopAt(float x, float z, float radius);
 void InitGasStation();
 void DrawGasStation();
 void UnloadGasStation();
+
+void InitBuilding02();
+void DrawBuilding02();
+void UnloadBuilding02();

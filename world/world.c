@@ -12,6 +12,7 @@ void InitWorld()
     InitFog(SKY_COLOR);   // must come first, the others apply the fog shader
     InitRoad();
     InitBuilding();
+    InitBuilding02();
     InitSchool();
     InitGasStation();
     InitCar();
@@ -23,6 +24,7 @@ void UnloadWorld()
 {
     UnloadRoad();
     UnloadBuilding();
+    UnloadBuilding02();
     UnloadCar();
     UnloadSnow();
     UnloadFog();
@@ -36,6 +38,7 @@ void DrawWorld()
 {
     DrawRoadPieces();
     DrawBuilding();
+    DrawBuilding02();
     DrawCars();
     DrawSchool();
     DrawGasStation();
