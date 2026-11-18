@@ -3,7 +3,7 @@ RAYLIB = raylib-5.5_win64_mingw-w64
 CFLAGS = -I. -I $(RAYLIB)/include
 LDFLAGS = -L $(RAYLIB)/lib -lraylib -lopengl32 -lgdi32 -lwinmm -static
 
-SRCS = main.c world/world.c world/fog.c world/snow.c world/building.c world/road.c world/car.c player/player.c music/music.c window/window.c world/school.c items/item.c items/pistol.c
+SRCS = main.c world/world.c world/fog.c world/snow.c world/building.c world/road.c world/car.c player/player.c music/music.c window/window.c world/school.c items/item.c items/pistol.c viewmodel/viewmodel.c
 HDRS = world/world.h player/player.h music/music.h window/window.h
 
 game.exe: $(SRCS) $(HDRS)

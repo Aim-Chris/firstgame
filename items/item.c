@@ -1,21 +1,14 @@
 #include <raylib.h>
 #include <raymath.h>
-#include <rlgl.h>
 #include <world/world.h>
 #include <items/item.h>
+#include <viewmodel/viewmodel.h>
 
 #define MAX_ITEM_TYPES   16
 #define MAX_WORLD_ITEMS  32
 #define MAX_SLOTS         5      // number keys 1 to 5
 #define PICKUP_RANGE      2.5f   // how close you have to be to pick something up
 #define MESSAGE_TIME      2.0f   // how long "Picked up ..." stays on screen
-
-// The gun in your hand, in camera space: +x is right, +y is up, -z is forward
-#define HELD_X            0.20f
-#define HELD_Y           -0.20f
-#define HELD_Z           -0.60f
-#define HELD_SCALE        0.75f
-#define HELD_YAW_ADJUST   10.0f
 
 typedef struct {
     const char *name;
@@ -24,8 +17,6 @@ typedef struct {
     float       restHeight;     // half the item's height while lying on its side
     float       lift;           // extra height on the ground, set with SetItemLift
     int         slot;           // number key, set with SetItemSlot
-    Matrix      center;         // centers the model, without the lying-down roll
-    bool        lengthAlongX;   // true if the barrel runs along the model's x axis
 } ItemType;
 
 typedef struct {
@@ -46,6 +37,7 @@ static int       itemCount;
 static bool slotFull[MAX_SLOTS + 1];
 static int  slotItem[MAX_SLOTS + 1];
 static int  selectedSlot;   // 0 = hands empty
+static int  lastHeld = -1;  // what was in your hand last frame, to spot a new equip
 
 static int         nearest = -1;   // index of the item you can pick up right now
 static float       messageTimer;
@@ -78,14 +70,14 @@ int RegisterItem(const char *name, const char *path, float size)
 
     // Lay it on its side: roll it 90 degrees around its longest horizontal axis.
     // After the roll, its old front-to-back thickness is what points up.
-    t->lengthAlongX = (sizeX >= sizeZ);
-    Vector3 rollAxis = t->lengthAlongX ? (Vector3){ 1, 0, 0 } : (Vector3){ 0, 0, 1 };
-    float thickness  = t->lengthAlongX ? sizeZ : sizeX;
+    bool lengthAlongX = (sizeX >= sizeZ);
+    Vector3 rollAxis  = lengthAlongX ? (Vector3){ 1, 0, 0 } : (Vector3){ 0, 0, 1 };
+    float thickness   = lengthAlongX ? sizeZ : sizeX;
 
-    t->center = MatrixTranslate(-(b.min.x + b.max.x) / 2,
-                                -(b.min.y + b.max.y) / 2,
-                                -(b.min.z + b.max.z) / 2);
-    t->model.transform = MatrixMultiply(t->center, MatrixRotate(rollAxis, 90.0f * DEG2RAD));
+    Matrix center = MatrixTranslate(-(b.min.x + b.max.x) / 2,
+                                    -(b.min.y + b.max.y) / 2,
+                                    -(b.min.z + b.max.z) / 2);
+    t->model.transform = MatrixMultiply(center, MatrixRotate(rollAxis, 90.0f * DEG2RAD));
     t->restHeight = thickness * t->scale / 2;
 
     ApplyFog(&t->model);
@@ -156,6 +148,16 @@ static void UpdateSlotKeys(void)
     }
 }
 
+bool HasItem(int id)
+{
+    return id >= 0 && id < typeCount && owned[id];
+}
+
+int HeldItem(void)
+{
+    return (selectedSlot > 0 && slotFull[selectedSlot]) ? slotItem[selectedSlot] : -1;
+}
+
 void UpdateItems(Vector3 playerPos, float dt)
 {
     if (messageTimer > 0.0f) messageTimer -= dt;
@@ -167,16 +169,12 @@ void UpdateItems(Vector3 playerPos, float dt)
     }
 
     UpdateSlotKeys();
-}
 
-bool HasItem(int id)
-{
-    return id >= 0 && id < typeCount && owned[id];
-}
-
-int HeldItem(void)
-{
-    return (selectedSlot > 0 && slotFull[selectedSlot]) ? slotItem[selectedSlot] : -1;
+    // Play the draw animation when a gun comes out, then let it run
+    int held = HeldItem();
+    if (held >= 0 && held != lastHeld) ViewmodelEquip();
+    lastHeld = held;
+    if (held >= 0) UpdateViewmodel(dt);
 }
 
 // ---------- Drawing ----------
@@ -197,14 +195,27 @@ void DrawItems(void)
     }
 }
 
-// The selected gun, drawn in front of everything from a fixed camera,
-// so it stays in the corner of the screen and never clips into walls
+static RenderTexture2D gunTarget;
+
+// Same size as the screen, rebuilt when the window size changes (F11)
+static void EnsureGunTarget(void)
+{
+    int w = GetScreenWidth(), h = GetScreenHeight();
+    if (gunTarget.id != 0 && gunTarget.texture.width == w && gunTarget.texture.height == h)
+        return;
+
+    if (gunTarget.id != 0) UnloadRenderTexture(gunTarget);
+    gunTarget = LoadRenderTexture(w, h);
+}
+
+// The animated gun, drawn from a fixed camera into its own texture,
+// then laid over the screen, so it never clips into walls.
+// Call after EndMode3D.
 void DrawHeldItem(void)
 {
-    int id = HeldItem();
-    if (id < 0) return;
+    if (HeldItem() < 0 || !ViewmodelReady()) return;
 
-    ItemType *t = &types[id];
+    EnsureGunTarget();
 
     Camera3D cam = { 0 };
     cam.position   = (Vector3){ 0, 0, 0 };
@@ -213,35 +224,31 @@ void DrawHeldItem(void)
     cam.fovy       = 60.0f;
     cam.projection = CAMERA_PERSPECTIVE;
 
-    UpdateFog(cam.position);   // the gun is right at this camera, so no fog on it
+    BeginTextureMode(gunTarget);
+        ClearBackground(BLANK);
+        BeginMode3D(cam);
+            DrawViewmodel();
+        EndMode3D();
+    EndTextureMode();
 
-    float yaw = (t->lengthAlongX ? 90.0f : 180.0f) + HELD_YAW_ADJUST;
-    float s   = t->scale * HELD_SCALE;
-
-    Matrix lying = t->model.transform;   // the world pose has the roll, the held pose doesn't
-    t->model.transform = t->center;
-
-    BeginMode3D(cam);
-        rlDisableDepthTest();
-        DrawModelEx(t->model, (Vector3){ HELD_X, HELD_Y, HELD_Z },
-                    (Vector3){ 0, 1, 0 }, yaw, (Vector3){ s, s, s }, WHITE);
-    EndMode3D();
-
-    t->model.transform = lying;
+    // Render textures come out upside down, so flip it with a negative height
+    DrawTextureRec(gunTarget.texture,
+                   (Rectangle){ 0, 0, (float)gunTarget.texture.width,
+                                     -(float)gunTarget.texture.height },
+                   (Vector2){ 0, 0 }, WHITE);
 }
 
-// The slot list on the right side of the screen
 // The slot list in the bottom right corner, stacked upward from the bottom edge
 void DrawWeaponHud(void)
 {
-    const int w = 230, h = 40, gap = 6, margin = 30;
+    const int w = 230, h = 40, gap = 6, margin = 30, bottomMargin = 80;
 
     int rows = 0;
     for (int s = 1; s <= MAX_SLOTS; s++) if (slotFull[s]) rows++;
     if (rows == 0) return;
 
     int x = GetScreenWidth() - w - margin;
-    int y = GetScreenHeight() - margin - rows * (h + gap) + gap;
+    int y = GetScreenHeight() - bottomMargin - rows * (h + gap) + gap;
 
     for (int s = 1; s <= MAX_SLOTS; s++) {
         if (!slotFull[s]) continue;
@@ -284,6 +291,10 @@ void UnloadItems(void)
 {
     for (int i = 0; i < typeCount; i++)
         UnloadModel(types[i].model);
+
+    UnloadViewmodel();
+    if (gunTarget.id != 0) { UnloadRenderTexture(gunTarget); gunTarget.id = 0; }
+
     typeCount = 0;
     itemCount = 0;
     selectedSlot = 0;
