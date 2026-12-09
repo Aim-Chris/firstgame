@@ -13,6 +13,7 @@ void InitWorld()
     InitRoad();
     InitBuilding();
     InitSchool();
+    InitCornerBuilding();
     InitGasStation();
     InitCar();
     InitSnow();
@@ -27,6 +28,7 @@ void UnloadWorld()
     UnloadSnow();
     UnloadFog();
     UnloadSchool();
+    UnloadCornerBuilding();
     UnloadGasStation();
     UnloadItems();
 }
@@ -38,13 +40,14 @@ void DrawWorld()
     DrawBuilding();
     DrawCars();
     DrawSchool();
+    DrawCornerBuilding();
     DrawGasStation();
     DrawItems();
 }
 
 static bool showBoxes = false;   // toggled with G
 
-static void DrawCollisionBoxes(void)
+static void DrawCollisionBoxes()
 {
     rlDrawRenderBatchActive();    // flush, so the depth setting only affects the boxes
     rlDisableDepthTest();         // draw through walls
