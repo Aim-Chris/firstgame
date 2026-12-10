@@ -4,6 +4,7 @@
 #include <rlgl.h>
 #include "world.h"
 #include <items/item.h>
+#include <net/remote.h>
 
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
 
@@ -38,6 +39,7 @@ void DrawWorld()
 {
     DrawRoadPieces();
     DrawBuilding();
+    DrawRemotePlayers();
     DrawCars();
     DrawSchool();
     DrawCornerBuilding();
