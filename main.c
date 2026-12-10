@@ -13,26 +13,25 @@ int main(int argc, char *argv[])
     InitWindow(1920, 1080, "Silent Road");
     InitAudioDevice();
 
-    if (!ShowMainMenu()) {      // window was closed from the menu
-        CloseWindow();
-        return 0;
-    }
-
     // Quick "Loading" frame, since InitWorld takes a moment
     BeginDrawing();
         ClearBackground(BLACK);
         DrawText("Loading...", 40, 40, 30, RAYWHITE);
     EndDrawing();
 
-    InitWorld();
+    InitWorld();                // loaded before the menu, because the menu draws the world behind it
+
+    if (!ShowMainMenu()) {      // window was closed from the menu
+        UnloadWorld();
+        CloseWindow();
+        return 0;
+    }
+
     DisableCursor();
     SetTargetFPS(500);
 
-    TraceLog(LOG_INFO, "MAIN: before InitPlayer");
-Player player = InitPlayer();
-TraceLog(LOG_INFO, "MAIN: before InitMusic");
-Music music = InitMusic(MUSIC_PATH);
-TraceLog(LOG_INFO, "MAIN: entering game loop");
+    Player player = InitPlayer();
+    Music music = InitMusic(MUSIC_PATH);
 
     while (!WindowShouldClose()) {
         UpdateFullscreen();
@@ -41,7 +40,6 @@ TraceLog(LOG_INFO, "MAIN: entering game loop");
         UpdateMultiplayer(player.camera, GetFrameTime());   // sends your position, gets everyone else's
         DrawFrame(&player);
     }
-    
 
     NetShutdown();
     UnloadWorld();

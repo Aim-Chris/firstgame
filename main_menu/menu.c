@@ -1,24 +1,30 @@
 #include <raylib.h>
 #include <string.h>
 #include <window/window.h>
+#include <math.h>
 #include <net/net.h>
+#include <world/world.h>
 #include <main_menu/menu.h>
 
 #define GAME_TITLE     "SILENT ROAD"
-#define MENU_BG        (Color){ 22, 24, 24, 255 }
 #define TITLE_COLOR    (Color){ 205, 207, 202, 255 }
 #define TITLE_SHADOW   (Color){ 90, 12, 12, 255 }
-#define SNOW_COUNT     140
 #define MESSAGE_TIME   2.5f
 #define MAX_ITEMS      3
 #define IP_MAX_LENGTH  15          // "255.255.255.255"
-#define MENU_SONG     "assets/music/White Noiz.mp3"
+#define MENU_SONG     "assets/White Noiz.mp3"
 #define MENU_VOLUME   0.6f
+#define SPIN_SECONDS  90.0f        // time for one full 360 degree turn
+#define CAM_X         0.0f         // where the menu camera stands
+#define CAM_Y         3.0f
+#define CAM_Z         0.0f
+#define CAM_PITCH     -0.04f       // slight look down
+#define CAM_FOV       70.0f
+#define MENU_SKY      (Color){ 150, 152, 149, 255 }   // same fog grey as the game sky
+#define MENU_DIM      (Color){ 0, 0, 0, 90 }   // darkens the world so the text stays readable
 #define IP_FILE        "last_ip.txt"   // the last IP you connected to, saved next to game.exe
 
 typedef enum { SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN } Screen;
-
-typedef struct { float x, y, speed, drift, size; } Flake;   // x and y are 0 to 1 of the screen
 
 static Screen      screen;
 static const char *labels[MAX_ITEMS];
@@ -30,41 +36,10 @@ static char        ipText[IP_MAX_LENGTH + 1] = "127.0.0.1";
 static float       messageTimer;
 static const char *message = "";
 
-static Flake flakes[SNOW_COUNT];
+static float       spinAngle;      // radians, 0 to 2*PI
 
 static Music       menuSong;
 static bool        songLoaded;
-
-// ---------- Snow behind the menu ----------
-
-void InitMenuSnow()
-{
-    for (int i = 0; i < SNOW_COUNT; i++) {
-        flakes[i].x     = GetRandomValue(0, 1000) / 1000.0f;
-        flakes[i].y     = GetRandomValue(0, 1000) / 1000.0f;
-        flakes[i].speed = 0.04f + GetRandomValue(0, 100) / 1000.0f;
-        flakes[i].drift = (GetRandomValue(0, 100) - 50) / 3000.0f;
-        flakes[i].size  = 1.0f + GetRandomValue(0, 20) / 10.0f;
-    }
-}
-
-void UpdateMenuSnow(float dt)
-{
-    for (int i = 0; i < SNOW_COUNT; i++) {
-        flakes[i].y += flakes[i].speed * dt;
-        flakes[i].x += flakes[i].drift * dt;
-        if (flakes[i].y > 1.0f) { flakes[i].y = 0.0f; flakes[i].x = GetRandomValue(0, 1000) / 1000.0f; }
-        if (flakes[i].x < 0.0f) flakes[i].x += 1.0f;
-        if (flakes[i].x > 1.0f) flakes[i].x -= 1.0f;
-    }
-}
-
-void DrawMenuSnow()
-{
-    int w = GetScreenWidth(), h = GetScreenHeight();
-    for (int i = 0; i < SNOW_COUNT; i++)
-        DrawCircleV((Vector2){ flakes[i].x * w, flakes[i].y * h }, flakes[i].size, Fade(WHITE, 0.35f));
-}
 
 // ---------- Screens ----------
 
@@ -284,6 +259,41 @@ bool HandleInput()
     return false;
 }
 
+// ---------- The spinning world behind the menu ----------
+
+Camera3D MenuCamera()
+{
+    Camera3D camera = { 0 };
+    camera.position   = (Vector3){ CAM_X, CAM_Y, CAM_Z };
+    camera.target     = (Vector3){ CAM_X + sinf(spinAngle), CAM_Y + CAM_PITCH, CAM_Z + cosf(spinAngle) };
+    camera.up         = (Vector3){ 0.0f, 1.0f, 0.0f };
+    camera.fovy       = CAM_FOV;
+    camera.projection = CAMERA_PERSPECTIVE;
+    return camera;
+}
+
+void UpdateMenuWorld(float dt)
+{
+    spinAngle += (2.0f * PI / SPIN_SECONDS) * dt;
+    if (spinAngle > 2.0f * PI) spinAngle -= 2.0f * PI;
+
+    Camera3D camera = MenuCamera();
+    UpdateFog(camera.position);               // same fog and snow updates as DrawFrame
+    UpdateSnow(camera.position, dt);
+}
+
+void DrawMenuWorld()
+{
+    Camera3D camera = MenuCamera();
+
+    BeginMode3D(camera);
+        DrawWorld();
+        DrawSnow(camera);                     // after the world so it blends over it
+    EndMode3D();
+
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), MENU_DIM);
+}
+
 // ---------- Menu music ----------
 
 void StartMenuSong()
@@ -327,9 +337,9 @@ bool ShowMainMenu()
     EnableCursor();            // the menu needs a visible, moving mouse
     SetExitKey(KEY_NULL);      // ESC means "back" here, so it must not close the window
     SetTargetFPS(60);
-    InitMenuSnow();
     LoadSavedIp();
     StartMenuSong();
+    spinAngle = 0.0f;
     SetScreen(SCREEN_MAIN);
     messageTimer = 0.0f;
 
@@ -337,15 +347,15 @@ bool ShowMainMenu()
     while (!WindowShouldClose()) {
         UpdateFullscreen();
         if (songLoaded) UpdateMusicStream(menuSong);
-        UpdateMenuSnow(GetFrameTime());
+        UpdateMenuWorld(GetFrameTime());
         if (messageTimer > 0.0f) messageTimer -= GetFrameTime();
 
         if (HandleEscape()) break;
         if (HandleInput()) { start = true; break; }
 
         BeginDrawing();
-            ClearBackground(MENU_BG);
-            DrawMenuSnow();
+            ClearBackground(MENU_SKY);
+            DrawMenuWorld();
             DrawTitle();
             if (screen == SCREEN_JOIN) DrawIpBox();
             DrawButtons();
