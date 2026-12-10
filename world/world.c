@@ -5,6 +5,7 @@
 #include "world.h"
 #include <items/item.h>
 #include <net/remote.h>
+#include <crosshair/crosshair.h>
 
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
 
@@ -78,6 +79,7 @@ void DrawFrame(Player *p)
             if (showBoxes) DrawCollisionBoxes();
         EndMode3D();
         DrawHeldItem();
+        DrawCrosshair(HeldItem() >= 0);   // crosshair with a gun
         DrawWeaponHud();
         DrawItemPrompt();
         DrawPlayerCoords(p);
