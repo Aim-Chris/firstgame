@@ -2,7 +2,7 @@
 #include <raymath.h>
 #include <player/player.h>
 #include <rlgl.h>
-#include "world.h"
+#include <world/world.h>
 #include <items/item.h>
 #include <net/remote.h>
 #include <crosshair/crosshair.h>

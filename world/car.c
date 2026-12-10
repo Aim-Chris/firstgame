@@ -47,7 +47,7 @@ static float SilhouetteAt(float u)
 }
 
 // Same transform DrawCar applies, so the shape matches what you see
-static Matrix CarWorldMatrix(void)
+static Matrix CarWorldMatrix()
 {
     float yaw = CAR_YAW + (carAlongX ? 90.0f : 0.0f);
     Matrix scale = MatrixScale(carScale, carScale, carScale);
@@ -80,7 +80,7 @@ static float BinS(int i)
     return -halfLen + 2 * halfLen * i / (PROFILE_BINS - 1);
 }
 
-static void BuildShape(void)
+void BuildShape()
 {
     float yaw = CAR_YAW * DEG2RAD;
     axisFwd   = (Vector2){ sinf(yaw),  cosf(yaw) };
@@ -194,7 +194,7 @@ void DrawCars()
     DrawCar((Vector3){ CAR_X, CAR_Y, CAR_Z }, CAR_YAW);
 }
 
-void UnloadCar(void)
+void UnloadCar()
 {
     hasShape = false;
     if (car.meshCount > 0) UnloadModel(car);
@@ -208,7 +208,7 @@ static Vector3 CarPoint(float s, float t, float y)
                       CAR_Z + s * axisFwd.y + t * axisRight.y };
 }
 
-void DrawCarBox(void)
+void DrawCarBox()
 {
     if (!hasShape) return;
     const float floorY = 0.05f;

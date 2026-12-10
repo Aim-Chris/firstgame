@@ -59,3 +59,7 @@ game
 
 # Raylib download (each person downloads their own, see README)
 raylib-5.5_win64_mingw-w64/
+
+# Build folder and saved settings
+build/
+last_ip.txt

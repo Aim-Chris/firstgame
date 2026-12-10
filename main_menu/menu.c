@@ -24,7 +24,9 @@
 #define MENU_DIM      (Color){ 0, 0, 0, 90 }   // darkens the world so the text stays readable
 #define IP_FILE        "last_ip.txt"   // the last IP you connected to, saved next to game.exe
 
-typedef enum { SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN } Screen;
+typedef enum { 
+    SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN 
+} Screen;
 
 static Screen      screen;
 static const char *labels[MAX_ITEMS];
