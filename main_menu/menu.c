@@ -12,6 +12,9 @@
 #define MESSAGE_TIME   2.5f
 #define MAX_ITEMS      3
 #define IP_MAX_LENGTH  15          // "255.255.255.255"
+#define MENU_SONG     "assets/music/White Noiz.mp3"
+#define MENU_VOLUME   0.6f
+#define IP_FILE        "last_ip.txt"   // the last IP you connected to, saved next to game.exe
 
 typedef enum { SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN } Screen;
 
@@ -29,9 +32,12 @@ static const char *message = "";
 
 static Flake flakes[SNOW_COUNT];
 
+static Music       menuSong;
+static bool        songLoaded;
+
 // ---------- Snow behind the menu ----------
 
-static void InitMenuSnow(void)
+void InitMenuSnow()
 {
     for (int i = 0; i < SNOW_COUNT; i++) {
         flakes[i].x     = GetRandomValue(0, 1000) / 1000.0f;
@@ -42,7 +48,7 @@ static void InitMenuSnow(void)
     }
 }
 
-static void UpdateMenuSnow(float dt)
+void UpdateMenuSnow(float dt)
 {
     for (int i = 0; i < SNOW_COUNT; i++) {
         flakes[i].y += flakes[i].speed * dt;
@@ -53,7 +59,7 @@ static void UpdateMenuSnow(float dt)
     }
 }
 
-static void DrawMenuSnow(void)
+void DrawMenuSnow()
 {
     int w = GetScreenWidth(), h = GetScreenHeight();
     for (int i = 0; i < SNOW_COUNT; i++)
@@ -62,13 +68,13 @@ static void DrawMenuSnow(void)
 
 // ---------- Screens ----------
 
-static void ShowMessage(const char *text)
+void ShowMessage(const char *text)
 {
     message = text;
     messageTimer = MESSAGE_TIME;
 }
 
-static void SetScreen(Screen s)
+void SetScreen(Screen s)
 {
     screen    = s;
     selected  = 0;
@@ -93,7 +99,7 @@ static void SetScreen(Screen s)
 
 // ---------- Layout ----------
 
-static Rectangle RowRect(int row)
+Rectangle RowRect(int row)
 {
     float w = GetScreenWidth(), h = GetScreenHeight();
     float bw = w * 0.26f, bh = h * 0.07f, gap = h * 0.02f;
@@ -101,11 +107,11 @@ static Rectangle RowRect(int row)
     return (Rectangle){ (w - bw) / 2, top + row * (bh + gap), bw, bh };
 }
 
-static Rectangle ButtonRect(int i) { return RowRect(i + rowOffset); }
+Rectangle ButtonRect(int i) { return RowRect(i + rowOffset); }
 
 // ---------- Drawing ----------
 
-static void DrawTitle(void)
+void DrawTitle()
 {
     float size    = GetScreenHeight() * 0.13f;
     float spacing = size * 0.12f;
@@ -119,7 +125,7 @@ static void DrawTitle(void)
 }
 
 // Text centered inside a rectangle, in the same font and spacing as the title
-static void DrawCenteredLabel(Rectangle r, const char *text, Color color)
+void DrawCenteredLabel(Rectangle r, const char *text, Color color)
 {
     Font  font    = GetFontDefault();
     float fs      = r.height * 0.5f;
@@ -130,7 +136,7 @@ static void DrawCenteredLabel(Rectangle r, const char *text, Color color)
                fs, spacing, color);
 }
 
-static void DrawButtons(void)
+void DrawButtons()
 {
     for (int i = 0; i < itemCount; i++) {
         Rectangle r = ButtonRect(i);
@@ -143,7 +149,7 @@ static void DrawButtons(void)
 }
 
 // The box where you type the host's IP address
-static void DrawIpBox(void)
+void DrawIpBox()
 {
     Rectangle r = RowRect(0);
     bool blink = ((int)(GetTime() * 2.0) % 2) == 0;
@@ -157,7 +163,7 @@ static void DrawIpBox(void)
     DrawText(hint, (int)(r.x + (r.width - MeasureText(hint, fs)) / 2), (int)(r.y - fs * 1.6f), fs, Fade(TITLE_COLOR, 0.6f));
 }
 
-static void DrawMessage(void)
+void DrawMessage()
 {
     if (messageTimer <= 0.0f) return;
 
@@ -168,10 +174,33 @@ static void DrawMessage(void)
              Fade(YELLOW, messageTimer < 0.5f ? messageTimer / 0.5f : 1.0f));
 }
 
+// ---------- Remembering the last IP ----------
+
+void LoadSavedIp()
+{
+    if (!FileExists(IP_FILE)) return;
+
+    char *text = LoadFileText(IP_FILE);
+    if (text == NULL) return;
+
+    // Keep only digits and dots, so a damaged file can't put junk in the box
+    int len = 0;
+    for (int i = 0; text[i] != '\0' && len < IP_MAX_LENGTH; i++)
+        if ((text[i] >= '0' && text[i] <= '9') || text[i] == '.') ipText[len++] = text[i];
+
+    if (len > 0) ipText[len] = '\0';
+    UnloadFileText(text);
+}
+
+void SaveIp()
+{
+    SaveFileText(IP_FILE, ipText);
+}
+
 // ---------- Choosing things ----------
 
 // Returns true when a game should start (single player, host or join)
-static bool Activate(int item)
+bool Activate(int item)
 {
     switch (screen) {
     case SCREEN_MAIN:
@@ -193,7 +222,7 @@ static bool Activate(int item)
 
     case SCREEN_JOIN:
         if (item == 0) {
-            if (NetJoin(ipText, NET_DEFAULT_PORT)) return true;
+            if (NetJoin(ipText, NET_DEFAULT_PORT)) { SaveIp(); return true; }
             ShowMessage("That is not a valid IP address");
         } else {
             SetScreen(SCREEN_MULTI);
@@ -206,7 +235,7 @@ static bool Activate(int item)
 // ---------- Input ----------
 
 // Typing into the IP box: digits and dots only
-static void HandleIpTyping(void)
+void HandleIpTyping()
 {
     int len = (int)strlen(ipText);
 
@@ -223,7 +252,7 @@ static void HandleIpTyping(void)
 }
 
 // ESC goes back one screen. It returns true if ESC was pressed on the main screen (quit).
-static bool HandleEscape(void)
+bool HandleEscape()
 {
     if (!IsKeyPressed(KEY_ESCAPE)) return false;
 
@@ -233,7 +262,7 @@ static bool HandleEscape(void)
     return false;
 }
 
-static bool HandleInput(void)
+bool HandleInput()
 {
     if (screen == SCREEN_JOIN) HandleIpTyping();
 
@@ -255,20 +284,59 @@ static bool HandleInput(void)
     return false;
 }
 
+// ---------- Menu music ----------
+
+void StartMenuSong()
+{
+    songLoaded = false;
+
+    if (!IsAudioDeviceReady()) {
+        TraceLog(LOG_WARNING, "MENU: audio device is not ready, call InitAudioDevice() before ShowMainMenu()");
+        return;
+    }
+
+    if (!FileExists(MENU_SONG)) {
+        TraceLog(LOG_WARNING, "MENU: song not found: %s (working dir: %s)", MENU_SONG, GetWorkingDirectory());
+        return;
+    }
+
+    menuSong = LoadMusicStream(MENU_SONG);
+    if (!IsMusicValid(menuSong)) {
+        TraceLog(LOG_WARNING, "MENU: could not load song: %s", MENU_SONG);
+        return;
+    }
+
+    menuSong.looping = true;
+    SetMusicVolume(menuSong, MENU_VOLUME);
+    PlayMusicStream(menuSong);
+    songLoaded = true;
+}
+
+void StopMenuSong()
+{
+    if (!songLoaded) return;
+    songLoaded = false;
+    StopMusicStream(menuSong);
+    UnloadMusicStream(menuSong);
+}
+
 // ---------- The menu loop ----------
 
-bool ShowMainMenu(void)
+bool ShowMainMenu()
 {
     EnableCursor();            // the menu needs a visible, moving mouse
     SetExitKey(KEY_NULL);      // ESC means "back" here, so it must not close the window
     SetTargetFPS(60);
     InitMenuSnow();
+    LoadSavedIp();
+    StartMenuSong();
     SetScreen(SCREEN_MAIN);
     messageTimer = 0.0f;
 
     bool start = false;
     while (!WindowShouldClose()) {
         UpdateFullscreen();
+        if (songLoaded) UpdateMusicStream(menuSong);
         UpdateMenuSnow(GetFrameTime());
         if (messageTimer > 0.0f) messageTimer -= GetFrameTime();
 
@@ -285,6 +353,7 @@ bool ShowMainMenu(void)
         EndDrawing();
     }
 
+    StopMenuSong();            // the game has its own music
     SetExitKey(KEY_ESCAPE);    // back to normal for the game
     return start;
 }

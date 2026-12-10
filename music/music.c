@@ -2,8 +2,6 @@
 
 Music InitMusic(const char *path)
 {
-    InitAudioDevice();
-
     Music music = LoadMusicStream(path);
     if (IsMusicValid(music)) {   // use IsMusicReady() on raylib < 5.5
         music.looping = true;

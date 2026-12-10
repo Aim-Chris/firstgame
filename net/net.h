@@ -17,7 +17,7 @@ bool NetHost(int port);                           // start a game others can joi
 bool NetJoin(const char *ip, int port);           // join a host, for example "192.168.1.20"
 void NetUpdate(float x, float y, float z,         // call every frame with your own state:
                float yaw, float pitch, float dt); // receives, then sends a few times a second
-const NetPlayer *NetPlayers(void);                // NET_MAX_PLAYERS entries. Your own slot is never active
-int  NetMyId(void);                               // 0 for the host, 1 to 3 for clients, -1 if not connected yet
-bool NetActive(void);
-void NetShutdown(void);
+const NetPlayer *NetPlayers();                // NET_MAX_PLAYERS entries. Your own slot is never active
+int  NetMyId();                               // 0 for the host, 1 to 3 for clients, -1 if not connected yet
+bool NetActive();
+void NetShutdown();

@@ -11,6 +11,7 @@
 int main(int argc, char *argv[])
 {
     InitWindow(1920, 1080, "Silent Road");
+    InitAudioDevice();
 
     if (!ShowMainMenu()) {      // window was closed from the menu
         CloseWindow();
@@ -27,8 +28,11 @@ int main(int argc, char *argv[])
     DisableCursor();
     SetTargetFPS(500);
 
-    Player player = InitPlayer();
-    Music music = InitMusic(MUSIC_PATH);
+    TraceLog(LOG_INFO, "MAIN: before InitPlayer");
+Player player = InitPlayer();
+TraceLog(LOG_INFO, "MAIN: before InitMusic");
+Music music = InitMusic(MUSIC_PATH);
+TraceLog(LOG_INFO, "MAIN: entering game loop");
 
     while (!WindowShouldClose()) {
         UpdateFullscreen();
@@ -37,6 +41,7 @@ int main(int argc, char *argv[])
         UpdateMultiplayer(player.camera, GetFrameTime());   // sends your position, gets everyone else's
         DrawFrame(&player);
     }
+    
 
     NetShutdown();
     UnloadWorld();
