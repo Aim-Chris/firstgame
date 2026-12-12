@@ -12,7 +12,7 @@
 #define MESSAGE_TIME   2.5f
 #define MAX_ITEMS      3
 #define IP_MAX_LENGTH  15          // "255.255.255.255"
-#define MENU_SONG     "assets/White Noiz.mp3"
+#define MENU_SONG     "assets/music/White Noiz.mp3"
 #define MENU_VOLUME   0.6f
 #define SPIN_SECONDS  90.0f        // time for one full 360 degree turn
 #define CAM_X         0.0f         // where the menu camera stands
