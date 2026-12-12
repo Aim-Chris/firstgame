@@ -56,3 +56,7 @@ void UnloadRealEstate();
 void InitGarageBuilding();
 void DrawGarageBuilding();
 void UnloadGarageBuilding();
+
+void InitPanelApartment();
+void DrawPanelApartment();
+void UnloadPanelApartment();

@@ -17,6 +17,7 @@ void InitWorld()
     InitRealEstate();
     InitSchool();
     InitCornerBuilding();
+    InitPanelApartment();
     InitGarageBuilding();
     InitGasStation();
     InitCar();
@@ -33,6 +34,7 @@ void UnloadWorld()
     UnloadSnow();
     UnloadFog();
     UnloadSchool();
+    UnloadPanelApartment();
     UnloadCornerBuilding();
     UnloadGarageBuilding();
     UnloadGasStation();
@@ -48,6 +50,7 @@ void DrawWorld()
     DrawRemotePlayers();
     DrawCars();
     DrawSchool();
+    DrawPanelApartment();
     DrawCornerBuilding();
     DrawGarageBuilding();
     DrawGasStation();
