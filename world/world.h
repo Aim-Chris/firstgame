@@ -52,3 +52,7 @@ void UnloadCornerBuilding();
 void InitRealEstate();
 void DrawRealEstate();
 void UnloadRealEstate();
+
+void InitGarageBuilding();
+void DrawGarageBuilding();
+void UnloadGarageBuilding();
