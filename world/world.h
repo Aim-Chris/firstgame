@@ -48,3 +48,7 @@ void UnloadGasStation();
 void InitCornerBuilding();
 void DrawCornerBuilding();
 void UnloadCornerBuilding();
+
+void InitRealEstate();
+void DrawRealEstate();
+void UnloadRealEstate();
