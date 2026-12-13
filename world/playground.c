@@ -1,0 +1,72 @@
+#include <raylib.h>
+#include <raymath.h>
+#include <math.h>
+#include <world/world.h>
+
+#define PG_PATH "assets/buildings/elementary_playground.glb"
+#define PG_SIZE 100.0f    // length of the longest side, in world units
+#define PG_GAP  0.0f     // space between this and the school (negative = overlap)
+#define PG_Y    0.0f     // raise or lower it. Negative sinks it into the ground
+#define PG_YAW  90.0f    // turn it in steps of 90 until the front faces the road
+#define PG_ROAD_GAP  0.0f     // space between the road edge and the playground (negative = move it toward the road)
+#define PG_SX   -1       // which side of the road: +1 or -1
+
+extern float schoolDepth;   // footprint of the school along z (from school.c)
+
+static Model playground;
+static float pgScale = 1.0f;
+static float pgWidth;    // footprint along x, after scaling and turning
+static float pgDepth;    // footprint along z, after scaling and turning
+
+// Call after InitFog and InitSchool, since this applies the fog and uses the school's size
+void InitPlayground()
+{
+    playground = LoadModel(PG_PATH);
+    if (playground.meshCount == 0) {
+        TraceLog(LOG_WARNING, "Could not load model: %s", PG_PATH);
+        return;
+    }
+
+    BoundingBox b = GetModelBoundingBox(playground);
+    float sizeX = b.max.x - b.min.x;
+    float sizeZ = b.max.z - b.min.z;
+    float biggest = (sizeX > sizeZ) ? sizeX : sizeZ;
+
+    pgScale = PG_SIZE / biggest;
+    pgWidth = sizeX * pgScale;
+    pgDepth = sizeZ * pgScale;
+
+    // Turned a quarter, the footprint swaps sides
+    int quarter = (int)roundf(PG_YAW / 90.0f);
+    if (quarter % 2 != 0) { float t = pgWidth; pgWidth = pgDepth; pgDepth = t; }
+
+    // Center on its origin with the bottom at y = 0, so rotating it is safe
+    playground.transform = MatrixTranslate(-(b.min.x + b.max.x) / 2,
+                                           -b.min.y,
+                                           -(b.min.z + b.max.z) / 2);
+
+    TraceLog(LOG_INFO, "PLAYGROUND: height %.2f, footprint %.2f x %.2f (after scaling)",
+             (b.max.y - b.min.y) * pgScale, pgWidth, pgDepth);
+
+    ApplyFog(&playground);
+}
+
+void DrawPlayground()
+{
+    if (playground.meshCount == 0) return;
+
+    // Same side of the road as the school, right behind it (further from the junction)
+    Vector3 pos = {
+        PG_SX * (ROAD_SIZE / 2 + PG_ROAD_GAP + pgWidth / 2),
+        PG_Y,
+        ROAD_SIZE / 2 + schoolDepth + PG_GAP + pgDepth / 2
+    };
+
+    DrawModelEx(playground, pos, (Vector3){ 0, 1, 0 }, PG_YAW,
+                (Vector3){ pgScale, pgScale, pgScale }, WHITE);
+}
+
+void UnloadPlayground()
+{
+    if (playground.meshCount > 0) UnloadModel(playground);
+}

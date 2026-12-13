@@ -60,3 +60,7 @@ void UnloadGarageBuilding();
 void InitPanelApartment();
 void DrawPanelApartment();
 void UnloadPanelApartment();
+
+void InitPlayground();
+void DrawPlayground();
+void UnloadPlayground();
