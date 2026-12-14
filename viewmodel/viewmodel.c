@@ -59,7 +59,11 @@ static bool  currentLoops;
 
 // ---------- Reading the .pack file ----------
 
-typedef struct { const unsigned char *p; int left; bool ok; } Reader;
+typedef struct { 
+    const unsigned char *p; 
+    int left; 
+    bool ok; 
+} Reader;
 
 static void Take(Reader *r, void *dst, int n)
 {

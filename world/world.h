@@ -64,3 +64,7 @@ void UnloadPanelApartment();
 void InitPlayground();
 void DrawPlayground();
 void UnloadPlayground();
+
+void InitRoadsideSet();
+void DrawRoadsideSet();
+void UnloadRoadsideSet();
