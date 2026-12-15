@@ -12,6 +12,7 @@
 void InitWorld()
 {
     InitFog(SKY_COLOR);   // must come first, the others apply the fog shader
+    ClearCollisionBoxes();   // the buildings add their boxes as they load
     InitRoadsideSet();
     InitRoad();
     InitBuilding();
@@ -22,6 +23,7 @@ void InitWorld()
     InitPanelApartment();
     InitGarageBuilding();
     InitGasStation();
+    InitChurch();
     InitCar();
     InitSnow();
     InitPistol();
@@ -42,7 +44,9 @@ void UnloadWorld()
     UnloadCornerBuilding();
     UnloadGarageBuilding();
     UnloadGasStation();
+    UnloadChurch();
     UnloadItems();
+    ClearCollisionBoxes();
 }
 
 
@@ -60,6 +64,7 @@ void DrawWorld()
     DrawCornerBuilding();
     DrawGarageBuilding();
     DrawGasStation();
+    DrawChurch();
     DrawItems();
 }
 
@@ -71,6 +76,7 @@ static void DrawCollisionBoxes()
     rlDisableDepthTest();         // draw through walls
     DrawBuildingBox();
     DrawCarBox();
+    DrawBoxes();
     rlDrawRenderBatchActive();
     rlEnableDepthTest();
 }

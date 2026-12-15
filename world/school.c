@@ -9,6 +9,13 @@
 #define SCHOOL_SX   -1      // which corner of the junction: +1 or -1 on each axis
 #define SCHOOL_SZ    1
 
+// Solid parts, in the raw model's units. The awning is above your head and the ground plane is flat.
+static const BoundingBox SCHOOL_BOXES[] = {
+    { { -15.0f, 0.0f, -5.0f }, {  15.0f, 8.0f, 5.0f } },   // main wing
+    { { -25.0f, 0.0f, -5.0f }, { -15.0f, 8.0f, 9.0f } },   // side wing
+    { {  15.8f, 0.0f,  3.3f }, {  26.6f, 3.4f, 3.7f } },   // wall under the awning
+};
+
 Model school;
 float schoolScale = 1.0f;
 float schoolWidth;   // footprint along x, after scaling
@@ -37,10 +44,23 @@ void LoadSchool()
                                        -(b.min.z + b.max.z) / 2);
 }
 
+Vector3 SchoolPosition()
+{
+    return (Vector3){
+        SCHOOL_SX * (ROAD_SIZE / 2 + SCHOOL_GAP + schoolWidth / 2),
+        0,
+        SCHOOL_SZ * (ROAD_SIZE / 2 + SCHOOL_GAP + schoolDepth / 2)
+    };
+}
+
 // Call after InitFog, since this applies the fog shader to the model
 void InitSchool()
 {
     LoadSchool();
+    if (school.meshCount == 0) return;
+
+    AddModelBoxes(school, SCHOOL_BOXES, sizeof(SCHOOL_BOXES) / sizeof(SCHOOL_BOXES[0]),
+                  SchoolPosition(), SCHOOL_YAW, schoolScale);
     ApplyFog(&school);
 }
 
@@ -48,13 +68,7 @@ void DrawSchool()
 {
     if (school.meshCount == 0) return;
 
-    Vector3 pos = {
-        SCHOOL_SX * (ROAD_SIZE / 2 + SCHOOL_GAP + schoolWidth / 2),
-        0,
-        SCHOOL_SZ * (ROAD_SIZE / 2 + SCHOOL_GAP + schoolDepth / 2)
-    };
-
-    DrawModelEx(school, pos, (Vector3){ 0, 1, 0 }, SCHOOL_YAW,
+    DrawModelEx(school, SchoolPosition(), (Vector3){ 0, 1, 0 }, SCHOOL_YAW,
                 (Vector3){ schoolScale, schoolScale, schoolScale }, WHITE);
 }
 

@@ -12,10 +12,20 @@
 #define PA_SX   1       // which side of the road: +1 or -1
 #define PA_Z    -90.0f   // where its center sits along the road
 
+// Solid parts, in the raw model's units
+static const BoundingBox PA_BOXES[] = {
+    { { -0.1f, 0.0f, -12.3f }, { 60.1f, 17.4f, 1.6f } },   // the building, balconies included
+};
+
 static Model panel;
 static float paScale = 1.0f;
 static float paWidth;    // footprint along x, after scaling and turning
 static float paDepth;    // footprint along z, after scaling and turning
+
+Vector3 PanelApartmentPosition()
+{
+    return (Vector3){ PA_SX * (ROAD_SIZE / 2 + PA_ROAD_GAP + paWidth / 2), PA_Y, PA_Z };
+}
 
 // Call after InitFog, since this applies the fog shader to the model
 void InitPanelApartment()
@@ -47,6 +57,8 @@ void InitPanelApartment()
     TraceLog(LOG_INFO, "PANEL APARTMENT: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * paScale, paWidth, paDepth);
 
+    AddModelBoxes(panel, PA_BOXES, sizeof(PA_BOXES) / sizeof(PA_BOXES[0]),
+                  PanelApartmentPosition(), PA_YAW, paScale);
     ApplyFog(&panel);
 }
 
@@ -54,13 +66,7 @@ void DrawPanelApartment()
 {
     if (panel.meshCount == 0) return;
 
-    Vector3 pos = {
-        PA_SX * (ROAD_SIZE / 2 + PA_ROAD_GAP + paWidth / 2),
-        PA_Y,
-        PA_Z
-    };
-
-    DrawModelEx(panel, pos, (Vector3){ 0, 1, 0 }, PA_YAW,
+    DrawModelEx(panel, PanelApartmentPosition(), (Vector3){ 0, 1, 0 }, PA_YAW,
                 (Vector3){ paScale, paScale, paScale }, WHITE);
 }
 

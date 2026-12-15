@@ -154,7 +154,8 @@ static void UpdateVelocity(Player *p, Vector3 wishDir, float dt)
 
 static bool IsBlocked(float x, float z, float feetY)
 {
-    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, feetY, PLAYER_RADIUS);
+    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, feetY, PLAYER_RADIUS) ||
+           BoxesBlock(x, z, feetY, PLAYER_RADIUS);
 }
 
 // Each axis separately, so you slide along walls instead of sticking to them
@@ -180,8 +181,9 @@ static void UpdateJump(Player *p)
 
 static void UpdateGravity(Player *p, float dt)
 {
-    // Ground is the floor, or the top of the car if you're above it
-    float ground = CarTopAt(p->camera.position.x, p->camera.position.z, 0.0f);
+    // Ground is the floor, or the top of the car or a box if you're above it
+    float x = p->camera.position.x, z = p->camera.position.z;
+    float ground = fmaxf(CarTopAt(x, z, 0.0f), BoxTopAt(x, z, p->feetY));
 
     // Walked off an edge: you're no longer grounded
     if (p->feetY > ground + 0.01f) p->isGrounded = false;

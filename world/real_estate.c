@@ -12,10 +12,25 @@
 
 extern float boxMaxZ;    // far edge of the flat concrete building (from building.c)
 
+// Solid parts, in the raw model's units
+static const BoundingBox RE_BOXES[] = {
+    { { -12.05f, 0.0f, -14.0f }, { 12.05f, 23.2f, 0.18f } },   // the building
+};
+
 static Model realEstate;
 static float reScale = 1.0f;
 static float reWidth;    // footprint along x, after scaling and turning
 static float reDepth;    // footprint along z, after scaling and turning
+
+// Same side of the road as the concrete building, right behind it
+Vector3 RealEstatePosition()
+{
+    return (Vector3){
+        ROAD_SIZE / 2 + RE_ROAD_GAP + reWidth / 2,
+        RE_Y,
+        boxMaxZ + RE_GAP + reDepth / 2
+    };
+}
 
 // Call after InitFog and InitBuilding, since this applies the fog and uses the concrete building's size
 void InitRealEstate()
@@ -47,6 +62,8 @@ void InitRealEstate()
     TraceLog(LOG_INFO, "REAL ESTATE: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * reScale, reWidth, reDepth);
 
+    AddModelBoxes(realEstate, RE_BOXES, sizeof(RE_BOXES) / sizeof(RE_BOXES[0]),
+                  RealEstatePosition(), RE_YAW, reScale);
     ApplyFog(&realEstate);
 }
 
@@ -54,14 +71,7 @@ void DrawRealEstate()
 {
     if (realEstate.meshCount == 0) return;
 
-    // Same side of the road as the concrete building, right behind it
-    Vector3 pos = {
-        ROAD_SIZE / 2 + RE_ROAD_GAP + reWidth / 2,
-        RE_Y,
-        boxMaxZ + RE_GAP + reDepth / 2
-    };
-
-    DrawModelEx(realEstate, pos, (Vector3){ 0, 1, 0 }, RE_YAW,
+    DrawModelEx(realEstate, RealEstatePosition(), (Vector3){ 0, 1, 0 }, RE_YAW,
                 (Vector3){ reScale, reScale, reScale }, WHITE);
 }
 

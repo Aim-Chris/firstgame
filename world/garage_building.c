@@ -13,10 +13,24 @@
 #define GARAGE_SHIFT_X 22.0f // slide along x, away from the junction (negative = toward it)
 #define GARAGE_SHIFT_Z  0.0f // slide along z
 
+// Solid parts, in the raw model's units
+static const BoundingBox GARAGE_BOXES[] = {
+    { { -1.0f, 0.0f, -1.0f }, { 1.0f, 2.09f, 2.55f } },   // walls, up to the roof
+};
+
 static Model garage;
 static float garageScale = 1.0f;
 static float garageWidth;    // footprint along x, after scaling and turning
 static float garageDepth;    // footprint along z, after scaling and turning
+
+Vector3 GaragePosition()
+{
+    return (Vector3){
+        GARAGE_SX * (ROAD_SIZE / 2 + GARAGE_GAP + garageWidth / 2) + GARAGE_SHIFT_X,
+        GARAGE_Y,
+        GARAGE_SZ * (ROAD_SIZE / 2 + GARAGE_GAP + garageDepth / 2) + GARAGE_SHIFT_Z
+    };
+}
 
 // Call after InitFog, since this applies the fog shader to the model
 void InitGarageBuilding()
@@ -44,6 +58,8 @@ void InitGarageBuilding()
     garage.transform = MatrixTranslate(-(b.min.x + b.max.x) / 2,
                                        -b.min.y,
                                        -(b.min.z + b.max.z) / 2);
+    AddModelBoxes(garage, GARAGE_BOXES, sizeof(GARAGE_BOXES) / sizeof(GARAGE_BOXES[0]),
+                  GaragePosition(), GARAGE_YAW, garageScale);
     ApplyFog(&garage);
 }
 
@@ -51,13 +67,7 @@ void DrawGarageBuilding()
 {
     if (garage.meshCount == 0) return;
 
-    Vector3 pos = {
-        GARAGE_SX * (ROAD_SIZE / 2 + GARAGE_GAP + garageWidth / 2) + GARAGE_SHIFT_X,
-        GARAGE_Y,
-        GARAGE_SZ * (ROAD_SIZE / 2 + GARAGE_GAP + garageDepth / 2) + GARAGE_SHIFT_Z
-    };
-
-    DrawModelEx(garage, pos, (Vector3){ 0, 1, 0 }, GARAGE_YAW,
+    DrawModelEx(garage, GaragePosition(), (Vector3){ 0, 1, 0 }, GARAGE_YAW,
                 (Vector3){ garageScale, garageScale, garageScale }, WHITE);
 }
 

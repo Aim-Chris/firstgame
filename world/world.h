@@ -37,6 +37,16 @@ void UnloadSchool();
 bool BuildingBlocks(float x, float z, float radius);
 bool  CarBlocks(float x, float z, float feetY, float radius);
 
+// Shared building collision boxes (collision.c)
+void  ClearCollisionBoxes();
+void  AddCollisionBox(BoundingBox b);
+void  AddModelBox(Model model, BoundingBox local, Vector3 pos, float yaw, float scale);
+void  AddModelBoxes(Model model, const BoundingBox *local, int count,
+                    Vector3 pos, float yaw, float scale);
+bool  BoxesBlock(float x, float z, float feetY, float radius);
+float BoxTopAt(float x, float z, float feetY);
+void  DrawBoxes();
+
 void DrawBuildingBox(void);
 void DrawCarBox(void);
 float CarTopAt(float x, float z, float radius);
@@ -64,6 +74,10 @@ void UnloadPanelApartment();
 void InitPlayground();
 void DrawPlayground();
 void UnloadPlayground();
+
+void InitChurch();
+void DrawChurch();
+void UnloadChurch();
 
 void InitRoadsideSet();
 void DrawRoadsideSet();

@@ -11,10 +11,24 @@
 #define CB_SX    1       // which corner of the junction: +1 or -1 on each axis
 #define CB_SZ   -1
 
+// Solid parts, in the raw model's units
+static const BoundingBox CB_BOXES[] = {
+    { { -3.3f, 0.19f, -6.33f }, { 4.92f, 6.48f, 2.4f } },   // the building
+};
+
 static Model cornerBuilding;
 static float cornerScale = 1.0f;
 static float cornerWidth;    // footprint along x, after scaling and turning
 static float cornerDepth;    // footprint along z, after scaling and turning
+
+Vector3 CornerBuildingPosition()
+{
+    return (Vector3){
+        CB_SX * (ROAD_SIZE / 2 + CB_GAP + cornerWidth / 2),
+        CB_Y,
+        CB_SZ * (ROAD_SIZE / 2 + CB_GAP + cornerDepth / 2)
+    };
+}
 
 // Call after InitFog, since this applies the fog shader to the model
 void InitCornerBuilding()
@@ -46,6 +60,8 @@ void InitCornerBuilding()
     TraceLog(LOG_INFO, "CORNER BUILDING: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * cornerScale, cornerWidth, cornerDepth);
 
+    AddModelBoxes(cornerBuilding, CB_BOXES, sizeof(CB_BOXES) / sizeof(CB_BOXES[0]),
+                  CornerBuildingPosition(), CB_YAW, cornerScale);
     ApplyFog(&cornerBuilding);
 }
 
@@ -53,13 +69,7 @@ void DrawCornerBuilding()
 {
     if (cornerBuilding.meshCount == 0) return;
 
-    Vector3 pos = {
-        CB_SX * (ROAD_SIZE / 2 + CB_GAP + cornerWidth / 2),
-        CB_Y,
-        CB_SZ * (ROAD_SIZE / 2 + CB_GAP + cornerDepth / 2)
-    };
-
-    DrawModelEx(cornerBuilding, pos, (Vector3){ 0, 1, 0 }, CB_YAW,
+    DrawModelEx(cornerBuilding, CornerBuildingPosition(), (Vector3){ 0, 1, 0 }, CB_YAW,
                 (Vector3){ cornerScale, cornerScale, cornerScale }, WHITE);
 }
 
