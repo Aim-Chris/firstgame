@@ -5,6 +5,8 @@
 #include <net/net.h>
 #include <world/world.h>
 #include <main_menu/menu.h>
+#include <main_menu/options.h>
+#include <settings/settings.h>
 
 #define GAME_TITLE     "SILENT ROAD"
 #define TITLE_COLOR    (Color){ 205, 207, 202, 255 }
@@ -19,14 +21,11 @@
 #define CAM_Y         3.0f
 #define CAM_Z         0.0f
 #define CAM_PITCH     -0.04f       // slight look down
-#define CAM_FOV       70.0f
 #define MENU_SKY      (Color){ 150, 152, 149, 255 }   // same fog grey as the game sky
 #define MENU_DIM      (Color){ 0, 0, 0, 90 }   // darkens the world so the text stays readable
 #define IP_FILE        "last_ip.txt"   // the last IP you connected to, saved next to game.exe
 
-typedef enum { 
-    SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN 
-} Screen;
+typedef enum { SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN, SCREEN_OPTIONS } Screen;
 
 static Screen      screen;
 static const char *labels[MAX_ITEMS];
@@ -70,6 +69,10 @@ void SetScreen(Screen s)
         labels[0] = "Connect"; labels[1] = "Back";
         itemCount = 2;
         rowOffset = 1;   // row 0 is the IP box
+        break;
+    case SCREEN_OPTIONS:
+        itemCount = 0;   // options.c draws and handles its own rows
+        OpenOptions();
         break;
     }
 }
@@ -183,7 +186,7 @@ bool Activate(int item)
     case SCREEN_MAIN:
         if (item == 0) return true;
         if (item == 1) SetScreen(SCREEN_MULTI);
-        else           ShowMessage("Options are coming soon");
+        else SetScreen(SCREEN_OPTIONS);
         break;
 
     case SCREEN_MULTI:
@@ -195,6 +198,9 @@ bool Activate(int item)
         } else {
             SetScreen(SCREEN_MAIN);
         }
+        break;
+
+    case SCREEN_OPTIONS: 
         break;
 
     case SCREEN_JOIN:
@@ -269,7 +275,7 @@ Camera3D MenuCamera()
     camera.position   = (Vector3){ CAM_X, CAM_Y, CAM_Z };
     camera.target     = (Vector3){ CAM_X + sinf(spinAngle), CAM_Y + CAM_PITCH, CAM_Z + cosf(spinAngle) };
     camera.up         = (Vector3){ 0.0f, 1.0f, 0.0f };
-    camera.fovy       = CAM_FOV;
+    camera.fovy       = settings.fov;
     camera.projection = CAMERA_PERSPECTIVE;
     return camera;
 }
@@ -353,18 +359,24 @@ bool ShowMainMenu()
         if (messageTimer > 0.0f) messageTimer -= GetFrameTime();
 
         if (HandleEscape()) break;
-        if (HandleInput()) { start = true; break; }
+        if (screen == SCREEN_OPTIONS) { 
+            if (UpdateOptions()) SetScreen(SCREEN_MAIN); 
+        }
+        else if (HandleInput()){ 
+            start = true; 
+            break; 
+        }
 
         BeginDrawing();
             ClearBackground(MENU_SKY);
             DrawMenuWorld();
             DrawTitle();
             if (screen == SCREEN_JOIN) DrawIpBox();
-            DrawButtons();
-            DrawMessage();
+            if (screen == SCREEN_OPTIONS) DrawOptions();
+            else { DrawButtons(); DrawMessage(); }
         EndDrawing();
     }
-
+    SaveSettings();
     StopMenuSong();            // the game has its own music
     SetExitKey(KEY_ESCAPE);    // back to normal for the game
     return start;

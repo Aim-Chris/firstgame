@@ -7,11 +7,14 @@
 #include <main_menu/menu.h>
 #include <net/net.h>
 #include <net/remote.h>
+#include <settings/settings.h>
 
 int main(int argc, char *argv[])
 {
     InitWindow(1920, 1080, "Silent Road");
     InitAudioDevice();
+    LoadSettings();
+    ApplySettings();
 
     // Quick "Loading" frame, since InitWorld takes a moment
     BeginDrawing();

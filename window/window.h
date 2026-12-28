@@ -1,3 +1,4 @@
 #pragma once
 
-void UpdateFullscreen(void);
+void ToggleFullscreenMode();
+void UpdateFullscreen();

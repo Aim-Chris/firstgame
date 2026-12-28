@@ -1,6 +1,7 @@
 #include <math.h>
 #include <world/world.h>
 #include "player.h"
+#include <settings/settings.h>
 
 // Speeds, in world units per second
 #define RUN_SPEED       10.0f
@@ -36,7 +37,7 @@ Player InitPlayer(void)
     p.camera.position   = (Vector3){ 0.0f, EYE_HEIGHT, 4.0f };
     p.camera.target     = (Vector3){ 0.0f, EYE_HEIGHT, 0.0f };
     p.camera.up         = (Vector3){ 0.0f, 1.0f, 0.0f };
-    p.camera.fovy       = 60.0f;
+    p.camera.fovy = settings.fov;
     p.camera.projection = CAMERA_PERSPECTIVE;
     p.isGrounded = true;
     return p;
@@ -47,8 +48,8 @@ Player InitPlayer(void)
 void UpdateLook(Player *p)
 {
     Vector2 mouseDelta = GetMouseDelta();
-    p->yaw   -= mouseDelta.x * MOUSE_SENS;
-    p->pitch -= mouseDelta.y * MOUSE_SENS;
+    p->yaw   -= mouseDelta.x * MOUSE_SENS * settings.sensitivity;
+    p->pitch -= mouseDelta.y * MOUSE_SENS * settings.sensitivity;
 
     if (p->pitch >  1.5f) p->pitch =  1.5f;
     if (p->pitch < -1.5f) p->pitch = -1.5f;
