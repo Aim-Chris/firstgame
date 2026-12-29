@@ -12,7 +12,7 @@
 #define TITLE_COLOR    (Color){ 205, 207, 202, 255 }
 #define TITLE_SHADOW   (Color){ 90, 12, 12, 255 }
 #define MESSAGE_TIME   2.5f
-#define MAX_ITEMS      3
+#define MAX_ITEMS      4
 #define IP_MAX_LENGTH  15          // "255.255.255.255"
 #define MENU_SONG     "assets/music/White Noiz.mp3"
 #define MENU_VOLUME   0.6f
@@ -25,22 +25,25 @@
 #define MENU_DIM      (Color){ 0, 0, 0, 90 }   // darkens the world so the text stays readable
 #define IP_FILE        "last_ip.txt"   // the last IP you connected to, saved next to game.exe
 
-typedef enum { SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN, SCREEN_OPTIONS } Screen;
+typedef enum { 
+    SCREEN_MAIN, SCREEN_MULTI, SCREEN_JOIN, SCREEN_OPTIONS 
+} Screen;
 
-static Screen      screen;
+static Screen screen;
 static const char *labels[MAX_ITEMS];
-static int         itemCount;
-static int         rowOffset;      // empty rows above the buttons (the Join screen puts the IP box there)
-static int         selected;
+static int itemCount;
+static int rowOffset;      // empty rows above the buttons (the Join screen puts the IP box there)
+static int selected;
 
-static char        ipText[IP_MAX_LENGTH + 1] = "127.0.0.1";
-static float       messageTimer;
+static char ipText[IP_MAX_LENGTH + 1] = "127.0.0.1";
+static float messageTimer;
+static bool wantsQuit;      // "Close Game" was pressed
 static const char *message = "";
 
-static float       spinAngle;      // radians, 0 to 2*PI
+static float spinAngle;      // radians, 0 to 2*PI
 
-static Music       menuSong;
-static bool        songLoaded;
+static Music menuSong;
+static bool songLoaded;
 
 // ---------- Screens ----------
 
@@ -58,8 +61,8 @@ void SetScreen(Screen s)
 
     switch (s) {
     case SCREEN_MAIN:
-        labels[0] = "Single Player"; labels[1] = "Multiplayer"; labels[2] = "Options";
-        itemCount = 3;
+        labels[0] = "Single Player"; labels[1] = "Multiplayer"; labels[2] = "Options"; labels[3] = "Close Game";
+        itemCount = 4;
         break;
     case SCREEN_MULTI:
         labels[0] = "Host Game"; labels[1] = "Join Game"; labels[2] = "Back";
@@ -186,7 +189,8 @@ bool Activate(int item)
     case SCREEN_MAIN:
         if (item == 0) return true;
         if (item == 1) SetScreen(SCREEN_MULTI);
-        else SetScreen(SCREEN_OPTIONS);
+        else if (item == 2) SetScreen(SCREEN_OPTIONS);
+        else wantsQuit = true;
         break;
 
     case SCREEN_MULTI:
@@ -350,6 +354,7 @@ bool ShowMainMenu()
     spinAngle = 0.0f;
     SetScreen(SCREEN_MAIN);
     messageTimer = 0.0f;
+    wantsQuit = false;
 
     bool start = false;
     while (!WindowShouldClose()) {
@@ -366,6 +371,7 @@ bool ShowMainMenu()
             start = true; 
             break; 
         }
+        if (wantsQuit) break;
 
         BeginDrawing();
             ClearBackground(MENU_SKY);
