@@ -6,6 +6,7 @@
 #include <items/item.h>
 #include <net/remote.h>
 #include <crosshair/crosshair.h>
+#include <pause_menu/pause.h>
 
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
 
@@ -81,13 +82,13 @@ static void DrawCollisionBoxes()
     rlEnableDepthTest();
 }
 
-void DrawFrame(Player *p)
+void DrawFrame(Player *p, bool paused)
 {
     if (IsKeyPressed(KEY_G)) showBoxes = !showBoxes;
 
     UpdateFog(p->camera.position);
     UpdateSnow(p->camera.position, GetFrameTime());
-    UpdateItems(p->camera.position, GetFrameTime());
+    if (!paused) UpdateItems(p->camera.position, GetFrameTime());
         if (IsKeyPressed(KEY_P))
         TraceLog(LOG_INFO, "POS: x = %.1f  z = %.1f",
                  p->camera.position.x, p->camera.position.z);
@@ -100,11 +101,12 @@ void DrawFrame(Player *p)
             if (showBoxes) DrawCollisionBoxes();
         EndMode3D();
         DrawHeldItem();
-        DrawCrosshair(HeldItem() >= 0);   // crosshair with a gun
+        if (!paused) DrawCrosshair(HeldItem() >= 0);   // crosshair with a gun
         DrawWeaponHud();
-        DrawItemPrompt();
+        if (!paused) DrawItemPrompt();
         DrawPlayerCoords(p);
-        DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Quit", 10, 10, 20, DARKGRAY);
+        DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Menu", 10, 10, 20, DARKGRAY);
         DrawFPS(10, 40);
+        if (paused) DrawPauseMenu();
     EndDrawing();
 }

@@ -299,3 +299,15 @@ void UnloadItems(void)
     itemCount = 0;
     selectedSlot = 0;
 }
+// Puts every item back on the ground and empties the player's hands, for a new game
+void ResetItems()
+{
+    for (int i = 0; i < itemCount; i++) items[i].active = true;
+    for (int t = 0; t < MAX_ITEM_TYPES; t++) owned[t] = false;
+    for (int s = 0; s <= MAX_SLOTS; s++) { slotFull[s] = false; slotItem[s] = 0; }
+
+    selectedSlot = 0;
+    lastHeld     = -1;
+    nearest      = -1;
+    messageTimer = 0.0f;
+}

@@ -4,7 +4,7 @@
 #define ROAD_SIZE 30.0f
 
 void DrawWorld();
-void DrawFrame(Player *p);
+void DrawFrame(Player *p, bool paused);
 void InitWorld();
 void UnloadWorld();
 

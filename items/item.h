@@ -18,3 +18,4 @@ int  HeldItem(void);         // id of the gun in your hand, or -1 (for shooting 
 // ---------- One entry per item ----------
 extern int pistolId;
 void InitPistol(void);
+void ResetItems();
