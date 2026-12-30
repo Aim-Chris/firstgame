@@ -9,7 +9,7 @@
 #define TJ_YAW        90.0f     // turn it in 90 degree steps until the open sides face the right way
 #define ROAD_END_Z    148.0f   // the road on the +z side stops here, nothing is drawn past it
 #define TJ_Y          37.0f     // raise (+) or lower (-) the T junction until its road is level with the rest
-#define TJ_Z          -80.5f     // move along z: negative = back toward the junction, positive = farther out
+#define TJ_Z          -124.5f     // move along z: negative = back toward the junction, positive = farther out
 #define TJ_X          15.0f     // move along x: positive = toward +x, negative = toward -x
 
 Model   roadModel;
