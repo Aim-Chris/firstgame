@@ -37,19 +37,19 @@ typedef struct {
 
 static const Shot SHOTS[] = {
     // Black: you only hear her say goodbye
-    { .seconds = 3.6f, .black = true, .line = "Byeee! Love you guys! Text me!", .lineTime = 3.0f },
+    { .seconds = 3.6f, .black = true, .line = "Bye! Love you guys! I'm going home now.", .lineTime = 3.0f },
 
     // The empty city from above
     { .seconds = 7.0f, .fadeIn = 1.5f, .fadeOut = 0.8f,
       .from = { { 0.0f, 17.0f, -40.0f }, 0.0f, -28.0f, FOG_THIN },
       .to   = { { 0.0f,  7.0f, -16.0f }, 0.0f,  -8.0f, FOG_THIN },
-      .line = "Okay. Home. Shortcut. I'm a genius.", .lineTime = 3.5f },
+      .line = "Oh my god, that party was so fun!", .lineTime = 3.5f },
 
     // Through her eyes, walking down the road
     { .seconds = 6.0f, .fadeIn = 0.8f, .walking = true,
       .from = { { 0.0f, EYE, -56.0f }, -12.0f, -6.0f, FOG_THIN },
       .to   = { { 0.0f, EYE, -40.0f },  14.0f,  2.0f, FOG_THIN },
-      .line = "La la la... how does that song go again?", .lineTime = 3.5f },
+      .line = "Oh, nice! A shortcut!", .lineTime = 3.5f },
 
     // She hears something and turns around
     { .seconds = 1.6f,
@@ -60,7 +60,7 @@ static const Shot SHOTS[] = {
     { .seconds = 6.0f, .fadeOut = 1.0f,
       .from = { { 0.0f, EYE, -40.0f }, 172.0f, 0.0f, FOG_THIN },
       .to   = { { 0.0f, EYE, -41.5f }, 172.0f, 1.0f, FOG_THICK },
-      .line = "...Hello? Was it this foggy before?", .lineTime = 3.5f },
+      .line = "Why is it so foggy? I can barely see.", .lineTime = 3.5f },
 
     { .seconds = 4.0f, .black = true, .title = true },
 
