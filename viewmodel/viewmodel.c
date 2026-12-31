@@ -4,6 +4,10 @@
 #include <viewmodel/viewmodel.h>
 
 #define ARMS_PATH     "assets/player/mc_body.glb"
+#define SHOT_PATH     "assets/sounds/gunshot.wav"
+#define SHOT_VOLUME   0.7f      // 0 to 1
+#define RELOAD_VOLUME 0.8f
+#define SHOT_COUNT    4         // how many shots can sound at the same time
 
 // Everything here is seen from the camera: x = left, y = up, z = forward
 #define GUN_POS       (Vector3){ -0.115f, -0.185f, 0.52f }
@@ -24,6 +28,10 @@
 #define KICK_FADE     12.0f
 #define SLIDE_BACK    0.024f    // how far the slide moves with each shot, in meters
 
+#define FLASH_TIME    0.06f     // seconds, keep it short
+#define FLASH_SIZE    0.25f
+#define MUZZLE        (Vector3){ 0.0f, 0.071f, 0.168f }   // the end of the barrel, in meters
+
 // The reload, from 0 (start) to 1 (done)
 #define CLIP_OUT      0.08f     // the old clip slides out
 #define CLIP_FALLS    0.15f     // and falls
@@ -34,6 +42,8 @@
 #define PALM_UNDER    0.73f     // she moves her palm under the clip
 #define CLIP_IN       0.80f     // and pushes it all the way in
 #define HAND_BACK     0.85f     // the hand goes back to the grip
+#define SLIDE_PULL    0.875f    // the slide goes back
+#define SLIDE_SHUT    0.942f    // and snaps shut, now it's ready to fire
 #define HALF_LEFT     0.075f    // how much of the clip still sticks out at CLIP_HALF, in meters
 #define CLIP_LENGTH   0.115f    // how far a clip has to move to be all the way out, in meters
 #define CLIP_AXIS     (Vector3){ 0.0f, 0.988f, 0.155f }   // the way it slides into the grip
@@ -73,6 +83,25 @@ static const Grip PUSH = {
 #define CLIP_BOTTOM   (Vector3){ 0.0f, -0.057f, -0.008f }   // in meters
 
 static Rig   arms;
+static Texture2D flashTexture;
+static Sound shots[SHOT_COUNT];         // the first one is the sound, the others share it
+static int   nextShot;
+
+// A sound that belongs to one moment of the reload
+typedef struct {
+    const char *path;
+    float       moment;    // from 0 to 1
+    float       early;     // seconds it starts before that, so the loud part is right on time
+    Sound       sound;
+} ReloadSound;
+
+static ReloadSound reloadSounds[] = {
+    { .path = "assets/sounds/clip_out.wav", .moment = CLIP_OUT,   .early = 0.16f },
+    { .path = "assets/sounds/clip_in.wav",  .moment = CLIP_IN,    .early = 0.10f },
+    { .path = "assets/sounds/slide.wav",    .moment = SLIDE_PULL, .early = 0.04f },
+};
+#define RELOAD_SOUNDS ((int)(sizeof(reloadSounds) / sizeof(reloadSounds[0])))
+static float flashAngle, flashSize;   // different for every shot
 static Model gun;                // three pieces: frame, clip and slide
 static int   clipMesh = -1, slideMesh = -1;
 static bool  ready;
@@ -81,6 +110,7 @@ static bool  fired;             // a shot nobody has asked about yet
 static int   inClip    = CLIP_SIZE;
 static int   reserve   = START_RESERVE;
 static bool  reloading;         // the new clip isn't in yet
+static bool  wasEmpty;          // the reload started with an empty gun, so the slide is open
 
 static float equipTime  = 10.0f;
 static float fireTime   = 10.0f;
@@ -90,6 +120,87 @@ static float swayTime;
 static float moving;            // 0 = standing, 1 = walking
 
 // ---------- Loading ----------
+
+// A bright ball with uneven spikes: white in the middle, orange at the edges. Small, so it looks pixelated.
+Texture2D MakeFlashTexture()
+{
+    const int size = 40;
+    Image img = GenImageColor(size, size, (Color){ 255, 130, 20, 0 });
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            float dx = (x + 0.5f) / size * 2 - 1, dy = (y + 0.5f) / size * 2 - 1;
+            float r = sqrtf(dx * dx + dy * dy), a = atan2f(dy, dx);
+            float spike = powf(fabsf(cosf(a * 2.5f)), 9.0f) * (0.70f + 0.30f * sinf(a * 2.0f + 0.7f));
+            float light = 1.0f - r / (0.42f + 0.56f * spike);      // 1 in the middle, 0 at the edge
+            if (light <= 0.0f) continue;
+
+            Color c = { 255, 140, 30, 235 };                       // orange
+            if (light > 0.22f) c = (Color){ 255, 205, 90, 255 };   // yellow
+            if (light > 0.42f) c = (Color){ 255, 250, 225, 255 };  // white
+            ImageDrawPixel(&img, x, y, c);
+        }
+    }
+    Texture2D tex = LoadTextureFromImage(img);
+    UnloadImage(img);
+    return tex;
+}
+
+// Call after InitAudioDevice
+void LoadShotSound()
+{
+    shots[0] = LoadSound(SHOT_PATH);
+    if (!IsSoundValid(shots[0])) {
+        TraceLog(LOG_WARNING, "Could not load sound: %s", SHOT_PATH);
+        return;
+    }
+    for (int i = 1; i < SHOT_COUNT; i++) shots[i] = LoadSoundAlias(shots[0]);
+    for (int i = 0; i < SHOT_COUNT; i++) SetSoundVolume(shots[i], SHOT_VOLUME);
+}
+
+void UnloadShotSound()
+{
+    if (!IsSoundValid(shots[0])) return;
+    for (int i = 1; i < SHOT_COUNT; i++) UnloadSoundAlias(shots[i]);
+    UnloadSound(shots[0]);
+    shots[0] = (Sound){ 0 };
+}
+
+void LoadReloadSounds()
+{
+    for (int i = 0; i < RELOAD_SOUNDS; i++) {
+        ReloadSound *r = &reloadSounds[i];
+        r->sound = LoadSound(r->path);
+        if (IsSoundValid(r->sound)) SetSoundVolume(r->sound, RELOAD_VOLUME);
+        else TraceLog(LOG_WARNING, "Could not load sound: %s", r->path);
+    }
+}
+
+void UnloadReloadSounds()
+{
+    for (int i = 0; i < RELOAD_SOUNDS; i++) {
+        if (IsSoundValid(reloadSounds[i].sound)) UnloadSound(reloadSounds[i].sound);
+        reloadSounds[i].sound = (Sound){ 0 };
+    }
+}
+
+// Plays every sound whose moment came between the last frame and this one
+void PlayReloadSounds(float before, float now)
+{
+    for (int i = 0; i < RELOAD_SOUNDS; i++) {
+        ReloadSound *r = &reloadSounds[i];
+        float start = r->moment * RELOAD_TIME - r->early;
+        if (before < start && now >= start && IsSoundValid(r->sound)) PlaySound(r->sound);
+    }
+}
+
+// Takes turns, so a new shot doesn't cut off the one before it
+void PlayShotSound()
+{
+    if (!IsSoundValid(shots[0])) return;
+    SetSoundPitch(shots[nextShot], GetRandomValue(95, 105) / 100.0f);   // no two shots sound exactly the same
+    PlaySound(shots[nextShot]);
+    nextShot = (nextShot + 1) % SHOT_COUNT;
+}
 
 // The clip ends below the slide, and the slide starts above the grip
 void FindGunPieces()
@@ -106,6 +217,9 @@ bool InitViewmodel(const char *gunPath)
 {
     gun   = LoadModel(gunPath);
     FindGunPieces();
+    flashTexture = MakeFlashTexture();
+    LoadShotSound();
+    LoadReloadSounds();
     ready = LoadRig(&arms, ARMS_PATH) && gun.meshCount > 0;
     return ready;
 }
@@ -114,6 +228,10 @@ void UnloadViewmodel()
 {
     UnloadRig(&arms);
     if (gun.meshCount > 0) UnloadModel(gun);
+    if (flashTexture.id > 0) UnloadTexture(flashTexture);
+    flashTexture = (Texture2D){ 0 };
+    UnloadShotSound();
+    UnloadReloadSounds();
     gun   = (Model){ 0 };
     ready = false;
 }
@@ -151,6 +269,7 @@ void StartReload()
 {
     if (inClip == CLIP_SIZE || reserve == 0) return;
     reloading  = true;
+    wasEmpty   = (inClip == 0);
     reloadTime = 0.0f;
 }
 
@@ -172,6 +291,10 @@ void Fire()
     fireTime = 0.0f;
     kick     = 1.0f;
     fired    = true;
+
+    PlayShotSound();
+    flashAngle = GetRandomValue(0, 359);
+    flashSize  = FLASH_SIZE * GetRandomValue(80, 120) / 100.0f;
 }
 
 void UpdateTriggers()
@@ -342,6 +465,7 @@ void UpdateViewmodel(float dt)
     fireTime   += dt;
     reloadTime += dt;
 
+    PlayReloadSounds(reloadTime - dt, reloadTime);
     FinishReload();
     UpdateTriggers();
     PoseArms();
@@ -373,6 +497,36 @@ void DrawClip(Matrix place)
     }
 }
 
+// How far back the slide is right now, in meters
+float SlidePosition()
+{
+    float t = ReloadProgress();
+
+    if (inClip == 0) return SLIDE_BACK;                             // stays open when the gun is empty
+    if (t < SLIDE_SHUT) {
+        if (wasEmpty) return SLIDE_BACK;
+        return SLIDE_BACK * Ease(t, SLIDE_PULL - 0.02f, SLIDE_PULL + 0.02f);
+    }
+    float shut = Clamp((t - SLIDE_SHUT) * RELOAD_TIME / 0.04f, 0.0f, 1.0f);
+    float shot = Clamp(1.0f - fireTime / 0.12f, 0.0f, 1.0f);
+    return SLIDE_BACK * fmaxf(1.0f - shut, shot);
+}
+
+// Call last. The gun hides the part of it that is behind the slide.
+void DrawFlash(Matrix place)
+{
+    if (fireTime >= FLASH_TIME) return;
+
+    float   left  = 1.0f - fireTime / FLASH_TIME;
+    float   size  = flashSize * (0.6f + 0.4f * left);
+    Vector3 pos   = Vector3Transform(MUZZLE, place);
+    Camera3D cam  = { { 0, 0, 0 }, { 0, 0, -1 }, { 0, 1, 0 }, 60.0f, CAMERA_PERSPECTIVE };   // the gun camera
+    Rectangle all = { 0, 0, flashTexture.width, flashTexture.height };
+
+    DrawBillboardPro(cam, flashTexture, all, pos, cam.up, (Vector2){ size, size },
+                     (Vector2){ size / 2, size / 2 }, flashAngle, WHITE);
+}
+
 void DrawViewmodel()
 {
     if (!ready) return;
@@ -382,14 +536,14 @@ void DrawViewmodel()
     DrawMesh(arms.model.meshes[mesh], arms.model.materials[arms.model.meshMaterial[mesh]], view);
 
     Matrix place = MatrixMultiply(MatrixScale(GUN_SCALE, GUN_SCALE, GUN_SCALE), MatrixMultiply(GunPlace(), view));
-    float  slide = Clamp(1.0f - fireTime / 0.12f, 0.0f, 1.0f) * SLIDE_BACK;
-    if (inClip == 0) slide = SLIDE_BACK;   // stays open when the gun is empty
+    float  slide = SlidePosition();
 
     for (int i = 0; i < gun.meshCount; i++) {
         if (i == clipMesh)       DrawClip(place);
         else if (i == slideMesh) DrawGunPiece(i, (Vector3){ 0.0f, 0.0f, -slide }, place);
         else                     DrawGunPiece(i, (Vector3){ 0 }, place);
     }
+    DrawFlash(place);
 }
 
 // "8 / 32" in the bottom right corner
