@@ -2,6 +2,10 @@
 #include "player/player.h"
 
 #define ROAD_SIZE 30.0f
+#define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
+
+void SetFog(Color color, float density, float saturation);
+void ResetFog();
 
 void DrawWorld();
 void DrawFrame(Player *p, bool paused);

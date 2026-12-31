@@ -51,7 +51,7 @@ static Peer      peers[NET_MAX_PLAYERS];       // host only, index = player id
 
 // ---------- Socket setup ----------
 
-static bool StartSockets(void)
+static bool StartSockets()
 {
 #ifdef _WIN32
     WSADATA wsa;

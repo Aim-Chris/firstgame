@@ -8,6 +8,11 @@
 #include <net/remote.h>
 #include <settings/settings.h>
 #include <pause_menu/pause.h>
+#include <story/story.h>
+#include <player/health.h>
+#include <player/dev.h>
+#include <enemies/enemy.h>
+#include <cutscene/cutscene.h>
 #include <gameplay/game.h>
 
 typedef struct {
@@ -19,21 +24,36 @@ typedef struct {
 
 // ---------- Start and end ----------
 
+// Everything back to the beginning, also used by "Try again"
+void ResetGame(Game *g)
+{
+    ResetItems();               // every item back on the ground
+    g->player = InitPlayer();
+    StartHealth();
+    StartStory();
+    if (!DevMode()) StartEnemies();
+}
+
 void StartGame(Game *g)
 {
-    ResetItems();               // a new game starts with every item back on the ground
+    ResetGame(g);
     DisableCursor();
     SetTargetFPS(500);
     SetExitKey(KEY_NULL);       // ESC opens the pause menu, it must not close the window
 
-    g->player       = InitPlayer();
     g->music        = InitMusic(MUSIC_PATH);
     g->paused       = false;
     g->settleFrames = 0;
+
+    if (!DevMode()) StartCutscene(&g->player);
 }
 
 void EndGame(Game *g)
 {
+    StopCutscene();
+    StopEnemies();
+    EndStory();
+    StopHealth();
     NetShutdown();              // leaves the multiplayer game, if there was one
     UnloadMusicStream(g->music);
     SaveSettings();
@@ -63,7 +83,7 @@ PauseResult UpdateGame(Game *g, float dt)
 {
     UpdateFullscreen();
     UpdateMusic(g->music);
-    g->player.camera.fovy = settings.fov;   // so the FOV slider works while paused too
+    if (!CutscenePlaying()) g->player.camera.fovy = settings.fov;   // so the FOV slider works while paused too
 
     PauseResult result = PAUSE_NONE;
 
@@ -74,8 +94,21 @@ PauseResult UpdateGame(Game *g, float dt)
         if (result == PAUSE_RESUME) { ResumeGame(g); result = PAUSE_NONE; }
     } else if (g->settleFrames > 0) {
         g->settleFrames--;
+    } else if (CutscenePlaying()) {
+        UpdateCutscene(&g->player, dt);
+    } else if (IsDead()) {
+        UpdateDeath(&g->player, dt);
+        if (IsKeyPressed(KEY_ENTER)) ResetGame(g);
+    } else if (IsKeyPressed(KEY_F1)) {
+        ToggleDevMode(&g->player);
+    } else if (DevMode()) {
+        UpdateDevMode(&g->player, dt);
+        UpdateHealth(dt);
     } else {
         UpdatePlayer(&g->player, dt);
+        UpdateHealth(dt);
+        UpdateStory(dt);
+        UpdateEnemies(&g->player, dt);
     }
 
     UpdateMultiplayer(g->player.camera, dt);   // keeps running while paused, so you stay connected
@@ -97,8 +130,8 @@ bool RunGame()
         DrawFrame(&game.player, game.paused || game.settleFrames > 0);
     }
 
-    // The click or Enter that picked the menu item must not reach the main menu too.
-    // One empty frame makes raylib forget it.
+    // One empty frame, so the click or Enter that picked "Back to Main Menu"
+    // is over before the main menu opens. Without it, the menu starts a new game right away.
     BeginDrawing();
     EndDrawing();
 

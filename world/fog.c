@@ -6,6 +6,10 @@
 
 Shader fogShader;
 int    camPosLoc;
+int    fogColorLoc;
+int    fogDensityLoc;
+int    saturationLoc;
+Color  startColor;       // the color given to InitFog
 
 static const char *FOG_VS =
     "#version 330\n"
@@ -34,9 +38,12 @@ static const char *FOG_FS =
     "uniform vec3 camPos;\n"
     "uniform vec3 fogColor;\n"
     "uniform float fogDensity;\n"
+    "uniform float saturation;\n"
     "out vec4 finalColor;\n"
     "void main() {\n"
     "    vec4 c = texture(texture0, uv) * colDiffuse * col;\n"
+    "    float grey = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n"
+    "    c.rgb = clamp(mix(vec3(grey), c.rgb, saturation), 0.0, 1.0);\n"
     "    float d = distance(wpos, camPos);\n"
     "    float f = clamp(1.0 - exp(-pow(d * fogDensity, 2.0)), 0.0, 1.0);\n"
     "    finalColor = vec4(mix(c.rgb, fogColor, f), c.a);\n"
@@ -47,12 +54,26 @@ void InitFog(Color color)
     fogShader = LoadShaderFromMemory(FOG_VS, FOG_FS);
     camPosLoc = GetShaderLocation(fogShader, "camPos");
 
+    fogColorLoc   = GetShaderLocation(fogShader, "fogColor");
+    fogDensityLoc = GetShaderLocation(fogShader, "fogDensity");
+    saturationLoc = GetShaderLocation(fogShader, "saturation");
+
+    startColor = color;
+    ResetFog();
+}
+
+// density: higher = you see less far. saturation: 1 = full color, 0 = black and white
+void SetFog(Color color, float density, float saturation)
+{
     float fogColor[3] = { color.r / 255.0f, color.g / 255.0f, color.b / 255.0f };
-    float density = FOG_DENSITY;
-    SetShaderValue(fogShader, GetShaderLocation(fogShader, "fogColor"),
-                   fogColor, SHADER_UNIFORM_VEC3);
-    SetShaderValue(fogShader, GetShaderLocation(fogShader, "fogDensity"),
-                   &density, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(fogShader, fogColorLoc, fogColor, SHADER_UNIFORM_VEC3);
+    SetShaderValue(fogShader, fogDensityLoc, &density, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(fogShader, saturationLoc, &saturation, SHADER_UNIFORM_FLOAT);
+}
+
+void ResetFog()
+{
+    SetFog(startColor, FOG_DENSITY, 1.0f);
 }
 
 void ApplyFog(Model *model)

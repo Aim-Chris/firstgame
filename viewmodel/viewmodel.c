@@ -216,6 +216,14 @@ void ViewmodelEquip(void)
     if (!ready) return;
     Play("draw", false);
 }
+static bool fired;   // a shot nobody has asked about yet
+
+bool ViewmodelFired()
+{
+    bool result = fired;
+    fired = false;
+    return result;
+}
 
 void UpdateViewmodel(float dt)
 {
@@ -234,7 +242,7 @@ void UpdateViewmodel(float dt)
 
     // Only start something new when nothing is playing except idle
     if (currentLoops) {
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) Play("fire", false);
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { Play("fire", false); fired = true; }
         else if (IsKeyPressed(KEY_R))                Play("reload", false);
         else if (IsKeyPressed(KEY_F))                Play("inspect", false);
     }

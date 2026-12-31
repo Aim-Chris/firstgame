@@ -7,8 +7,11 @@
 #include <net/remote.h>
 #include <crosshair/crosshair.h>
 #include <pause_menu/pause.h>
-
-#define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
+#include <story/story.h>
+#include <player/health.h>
+#include <enemies/enemy.h>
+#include <cutscene/cutscene.h>
+#include <player/dev.h>
 
 void InitWorld()
 {
@@ -28,6 +31,7 @@ void InitWorld()
     InitCar();
     InitSnow();
     InitPistol();
+    InitEnemies();
 }
 
 void UnloadWorld()
@@ -48,6 +52,7 @@ void UnloadWorld()
     UnloadChurch();
     UnloadItems();
     ClearCollisionBoxes();
+    UnloadEnemies();
 }
 
 
@@ -67,6 +72,7 @@ void DrawWorld()
     DrawGasStation();
     DrawChurch();
     DrawItems();
+    DrawEnemies();
 }
 
 static bool showBoxes = false;   // toggled with G
@@ -82,31 +88,46 @@ static void DrawCollisionBoxes()
     rlEnableDepthTest();
 }
 
+// Everything flat on top of the world while you play
+void DrawHud(Player *p, bool paused)
+{
+    if (IsDead()) {             // no gun, no crosshair
+        if (!paused) DrawDeathScreen();
+        return;
+    }
+    DrawHeldItem();
+    if (!paused) DrawCrosshair(HeldItem() >= 0);   // crosshair with a gun
+    DrawWeaponHud();
+    if (!paused) DrawItemPrompt();
+    DrawPlayerCoords(p);
+    DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Menu", 10, 10, 20, DARKGRAY);
+    DrawFPS(10, 40);
+    DrawDevMode();
+    DrawHealthBar();
+    DrawEnemyHurt();
+    if (!paused) DrawStory();
+}
+
 void DrawFrame(Player *p, bool paused)
 {
     if (IsKeyPressed(KEY_G)) showBoxes = !showBoxes;
 
     UpdateFog(p->camera.position);
     UpdateSnow(p->camera.position, GetFrameTime());
-    if (!paused) UpdateItems(p->camera.position, GetFrameTime());
-        if (IsKeyPressed(KEY_P))
+    if (!paused && !CutscenePlaying() && !IsDead()) UpdateItems(p->camera.position, GetFrameTime());
+    if (IsKeyPressed(KEY_P))
         TraceLog(LOG_INFO, "POS: x = %.1f  z = %.1f",
                  p->camera.position.x, p->camera.position.z);
 
     BeginDrawing();
-        ClearBackground(SKY_COLOR);
-        BeginMode3D(p->camera);
+        ClearBackground(HealthSky());
+            BeginMode3D(p->camera);
             DrawWorld();
             DrawSnow(p->camera);   // after the world so it blends over it
             if (showBoxes) DrawCollisionBoxes();
         EndMode3D();
-        DrawHeldItem();
-        if (!paused) DrawCrosshair(HeldItem() >= 0);   // crosshair with a gun
-        DrawWeaponHud();
-        if (!paused) DrawItemPrompt();
-        DrawPlayerCoords(p);
-        DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Menu", 10, 10, 20, DARKGRAY);
-        DrawFPS(10, 40);
+        if (CutscenePlaying()) DrawCutscene();
+        else                   DrawHud(p, paused);
         if (paused) DrawPauseMenu();
     EndDrawing();
 }

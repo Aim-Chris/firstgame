@@ -1,7 +1,7 @@
 #pragma once
 #include <raylib.h>
 
-#define EYE_HEIGHT 2.0f   // standing eye height above the feet
+#define EYE_HEIGHT 2.3f   // standing eye height above the feet
 
 typedef struct {
     Camera3D camera;

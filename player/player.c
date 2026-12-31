@@ -29,7 +29,7 @@
 #define HUD_MARGIN  10
 #define HUD_LINE    26
 
-Player InitPlayer(void)
+Player InitPlayer()
 {
     Player p = { 0 };
     p.feetY      = 0.0f;
@@ -98,7 +98,7 @@ static Vector3 GetWishDir(Vector3 forward)
 
 static float GetWishSpeed(Player *p)
 {
-    if (p->crouching)               return CROUCH_SPEED;
+    if (p->crouching) return CROUCH_SPEED;
     if (IsKeyDown(KEY_LEFT_SHIFT))  return WALK_SPEED;
     return RUN_SPEED;
 }

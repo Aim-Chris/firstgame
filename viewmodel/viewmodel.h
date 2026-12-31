@@ -8,3 +8,4 @@ void ViewmodelEquip(void);              // plays the draw animation
 void UpdateViewmodel(float dt);         // left click = fire, R = reload, F = inspect
 void DrawViewmodel(void);               // call inside BeginMode3D with the fixed gun camera
 void UnloadViewmodel(void);
+bool ViewmodelFired();   // true once after each shot
