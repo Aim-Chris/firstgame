@@ -16,8 +16,13 @@
 #define STRIDE         0.30f    // step size standing still, grows with the speed
 #define STRIDE_SPEED   0.045f
 #define STEP_LIFT      0.38f    // how high the feet come up
-#define HIP_BOUNCE     0.01f    // how much her hips go up and down when she runs, 0 = not at all
-#define ARM_SWING      0.25f    // how much her arms swing when she moves, 0 = not at all
+#define HIP_BOUNCE     0.0f     // how much her hips go up and down when she runs, 0 = not at all
+#define HIP_SWAY       1.0f     // the way her hips swing from side to side, 0 = off, 1.5 = a lot
+#define SWAY_SIDE      0.040f   // how far they move over the leg she stands on
+#define SWAY_TILT      0.11f    // how much that hip goes up, in radians
+#define SWAY_TURN      0.14f    // how much they turn with each step, in radians
+#define ARM_SWING      0.0f     // how much her arms swing when she moves, 0 = not at all
+#define ARM_BEND       0.10f    // how much she lifts her forearms when she runs, 0 = arms hang down, 1 = like a sprinter
 #define FULL_RUN       10.0f    // speed at which she really runs
 #define CROUCH_DEPTH   0.90f    // how far the camera drops when you crouch
 #define CROUCH_HIPS    0.58f    // how far her hips go down
@@ -57,22 +62,38 @@ float StrideSize(float speed, float crouch)
     return (STRIDE + STRIDE_SPEED * speed) * (1.0f - 0.35f * crouch);
 }
 
+// 0 = standing still, 1 = walking. A bit less when she runs, crouches or jumps.
+float SwayAmount(float speed, float crouch, float run)
+{
+    return HIP_SWAY * Clamp(speed / 2.0f, 0.0f, 1.0f) * (1.0f - 0.35f * run) * (1.0f - 0.6f * crouch) * (1.0f - air);
+}
+
 // crouch and run go from 0 to 1
-void PoseTorso(float crouch, float run)
+void PoseTorso(float crouch, float run, float sway)
 {
     int hips = RigBone(&body, "Hips"), spine = RigBone(&body, "Spine");
     float down = crouch * CROUCH_HIPS + run * 0.10f + run * sinf(phase) * sinf(phase) * HIP_BOUNCE;
     float lean = crouch * CROUCH_LEAN + run * 0.10f;
-    Vector3 side = { 1, 0, 0 };
+    Vector3 xAxis = { 1, 0, 0 }, yAxis = { 0, 1, 0 }, zAxis = { 0, 0, 1 };
 
-    // The hips only tilt a little, the back bends the rest of the way
-    Vector3 to = Vector3Add(BindPos(&body, hips), (Vector3){ 0.0f, -down, -crouch * CROUCH_BACK });
-    SetJoint(&body, hips, (Joint){ QuaternionFromAxisAngle(side, lean * 0.45f), BindPos(&body, hips), to });
+    // Above 0 she stands on her left leg, below 0 on her right leg
+    float weight = -cosf(phase) * sway;
+    float turn   = -sinf(phase) * sway * SWAY_TURN;     // the hip goes forward together with its leg
+
+    // The hips only lean a little, the back bends the rest of the way
+    Quaternion hipTurn = QuaternionFromAxisAngle(xAxis, lean * 0.45f);
+    hipTurn = QuaternionMultiply(QuaternionFromAxisAngle(zAxis, weight * SWAY_TILT), hipTurn);
+    hipTurn = QuaternionMultiply(QuaternionFromAxisAngle(yAxis, turn), hipTurn);
+    Vector3 to = Vector3Add(BindPos(&body, hips), (Vector3){ weight * SWAY_SIDE, -down, -crouch * CROUCH_BACK });
+    SetJoint(&body, hips, (Joint){ hipTurn, BindPos(&body, hips), to });
+
+    // Her upper body stays calm and only turns a little the other way
+    Quaternion backTurn = QuaternionMultiply(QuaternionFromAxisAngle(yAxis, turn * -0.4f), QuaternionFromAxisAngle(xAxis, lean));
     Vector3 waist = Moved(body.joints[hips], BindPos(&body, spine));
-    SetJoint(&body, spine, (Joint){ QuaternionFromAxisAngle(side, lean), BindPos(&body, spine), waist });
+    SetJoint(&body, spine, (Joint){ backTurn, BindPos(&body, spine), waist });
 }
 
-void PoseLeg(int side, float speed, float crouch)
+void PoseLeg(int side, float speed, float crouch, float sway)
 {
     float cycle  = phase + (side > 0 ? 0.0f : PI);
     float moving = Clamp(speed / 2.0f, 0.0f, 1.0f) * (1.0f - air);
@@ -82,7 +103,7 @@ void PoseLeg(int side, float speed, float crouch)
 
     Vector3 dir   = (speed > 0.01f) ? Vector3Scale(step, 1.0f / speed) : (Vector3){ 0 };
     Vector3 ankle = BindPos(&body, SideBone(&body, side, "Foot"));
-    ankle.x *= 0.75f;                                                     // feet a bit closer together
+    ankle.x *= 0.75f - 0.30f * Clamp(sway, 0.0f, 1.0f);                   // feet closer together, almost in one line when she walks
     ankle    = Vector3Add(ankle, Vector3Scale(dir, sinf(cycle) * size));
     ankle.z += (1.0f - moving) * side * (0.06f + crouch * 0.12f) + air * side * 0.18f;
     ankle.z -= crouch * 0.10f;
@@ -101,8 +122,8 @@ void PoseArm(int side, float run)
     float swing = -sinf(phase + (side > 0 ? 0.0f : PI)) * run * ARM_SWING;    // opposite to the leg
 
     Vector3 shoulder = Moved(body.joints[SideBone(&body, side, "Shoulder")], BindPos(&body, arm));
-    Vector3 upperDir = { side * (0.22f + air * 0.35f), -1.0f, swing - run * 0.15f };
-    Vector3 lowerDir = { side * 0.05f, -1.0f + run * 0.65f, 0.22f + run * 0.80f + swing * 0.5f };
+    Vector3 upperDir = { side * (0.22f + air * 0.35f), -1.0f, swing - run * 0.15f * ARM_BEND };
+    Vector3 lowerDir = { side * 0.16f, -1.0f + run * 0.65f * ARM_BEND, 0.22f + run * 0.80f * ARM_BEND + swing * 0.5f };
 
     PointBone(&body, arm, forearm, shoulder, upperDir);
     Vector3 elbow = Moved(body.joints[arm], BindPos(&body, forearm));
@@ -127,9 +148,10 @@ void UpdatePlayerBody(Player *p, float dt)
     float crouch = CrouchAmount(p);
     phase = fmodf(phase + speed / StrideSize(speed, crouch) * dt, 2 * PI);
 
-    PoseTorso(crouch, run);
+    float sway = SwayAmount(speed, crouch, run);
+    PoseTorso(crouch, run, sway);
     for (int side = -1; side <= 1; side += 2) {
-        PoseLeg(side, speed, crouch);
+        PoseLeg(side, speed, crouch, sway);
         PoseArm(side, run);
     }
     ApplyRig(&body);

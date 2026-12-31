@@ -13,6 +13,7 @@
 #include <cutscene/cutscene.h>
 #include <player/dev.h>
 #include <player/body.h>
+#include <viewmodel/viewmodel.h>
 
 void InitWorld()
 {
@@ -101,6 +102,7 @@ void DrawHud(Player *p, bool paused)
     DrawHeldItem();
     if (!paused) DrawCrosshair(HeldItem() >= 0);   // crosshair with a gun
     DrawWeaponHud();
+    if (HeldItem() >= 0) DrawAmmo();
     if (!paused) DrawItemPrompt();
     DrawPlayerCoords(p);
     DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Menu", 10, 10, 20, DARKGRAY);

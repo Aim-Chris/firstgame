@@ -12,6 +12,7 @@
 #include <player/health.h>
 #include <player/dev.h>
 #include <player/body.h>
+#include <viewmodel/viewmodel.h>
 #include <enemies/enemy.h>
 #include <cutscene/cutscene.h>
 #include <gameplay/game.h>
@@ -29,6 +30,7 @@ typedef struct {
 void ResetGame(Game *g)
 {
     ResetItems();               // every item back on the ground
+    ResetAmmo();
     g->player = InitPlayer();
     StartHealth();
     StartStory();

@@ -7,5 +7,7 @@ bool ViewmodelReady();
 void ViewmodelEquip();            // brings the gun up
 void UpdateViewmodel(float dt);   // left click = fire, R = reload
 bool ViewmodelFired();            // true once after each shot
+void ResetAmmo();                 // a full clip and all the extra bullets, for a new game
+void DrawAmmo();                  // 2D, the bullet counter
 void DrawViewmodel();             // call inside BeginMode3D with the fixed gun camera
 void UnloadViewmodel();

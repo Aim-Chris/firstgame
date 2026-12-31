@@ -12,6 +12,10 @@
 #define SHOULDER_Y    -0.36f
 #define SHOULDER_Z    -0.06f
 
+#define CLIP_SIZE     8         // shots in one clip
+#define START_RESERVE 32        // extra bullets at the start of a game
+#define LOW_AMMO      2         // the counter turns red from here
+
 #define EQUIP_TIME    0.35f
 #define FIRE_TIME     0.16f     // the shortest time between two shots
 #define RELOAD_TIME   2.4f
@@ -74,6 +78,10 @@ static int   clipMesh = -1, slideMesh = -1;
 static bool  ready;
 static bool  fired;             // a shot nobody has asked about yet
 
+static int   inClip    = CLIP_SIZE;
+static int   reserve   = START_RESERVE;
+static bool  reloading;         // the new clip isn't in yet
+
 static float equipTime  = 10.0f;
 static float fireTime   = 10.0f;
 static float reloadTime = 10.0f;
@@ -120,6 +128,7 @@ bool ViewmodelReady()
 void ViewmodelEquip()
 {
     equipTime  = 0.0f;
+    reloading  = false;         // putting the gun away stops a reload
     reloadTime = RELOAD_TIME;
 }
 
@@ -130,17 +139,50 @@ bool ViewmodelFired()
     return result;
 }
 
+void ResetAmmo()
+{
+    inClip     = CLIP_SIZE;
+    reserve    = START_RESERVE;
+    reloading  = false;
+    reloadTime = RELOAD_TIME;
+}
+
+void StartReload()
+{
+    if (inClip == CLIP_SIZE || reserve == 0) return;
+    reloading  = true;
+    reloadTime = 0.0f;
+}
+
+// The bullets count from the moment the new clip is in the gun
+void FinishReload()
+{
+    if (!reloading || reloadTime < RELOAD_TIME * CLIP_IN) return;
+
+    int missing = CLIP_SIZE - inClip;
+    int taken   = (missing < reserve) ? missing : reserve;
+    inClip   += taken;
+    reserve  -= taken;
+    reloading = false;
+}
+
+void Fire()
+{
+    inClip--;
+    fireTime = 0.0f;
+    kick     = 1.0f;
+    fired    = true;
+}
+
 void UpdateTriggers()
 {
     bool busy = equipTime < EQUIP_TIME || reloadTime < RELOAD_TIME || fireTime < FIRE_TIME;
     if (busy) return;
 
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        fireTime = 0.0f;
-        kick     = 1.0f;
-        fired    = true;
+        if (inClip > 0) Fire();    // empty: nothing happens until you press R
     } else if (IsKeyPressed(KEY_R)) {
-        reloadTime = 0.0f;
+        StartReload();
     }
 }
 
@@ -300,6 +342,7 @@ void UpdateViewmodel(float dt)
     fireTime   += dt;
     reloadTime += dt;
 
+    FinishReload();
     UpdateTriggers();
     PoseArms();
 }
@@ -340,10 +383,31 @@ void DrawViewmodel()
 
     Matrix place = MatrixMultiply(MatrixScale(GUN_SCALE, GUN_SCALE, GUN_SCALE), MatrixMultiply(GunPlace(), view));
     float  slide = Clamp(1.0f - fireTime / 0.12f, 0.0f, 1.0f) * SLIDE_BACK;
+    if (inClip == 0) slide = SLIDE_BACK;   // stays open when the gun is empty
 
     for (int i = 0; i < gun.meshCount; i++) {
         if (i == clipMesh)       DrawClip(place);
         else if (i == slideMesh) DrawGunPiece(i, (Vector3){ 0.0f, 0.0f, -slide }, place);
         else                     DrawGunPiece(i, (Vector3){ 0 }, place);
     }
+}
+
+// "8 / 32" in the bottom right corner
+void DrawAmmo()
+{
+    if (!ready) return;
+
+    int big = 40, small = 24, margin = 30;
+    const char *clip = TextFormat("%d", inClip);
+    const char *rest = TextFormat("/ %d", reserve);
+    int restWidth = MeasureText(rest, small);
+    int x = GetScreenWidth() - margin - restWidth;
+    int y = GetScreenHeight() - 62;
+    int clipX = x - 10 - MeasureText(clip, big);
+    Color color = (inClip <= LOW_AMMO) ? (Color){ 210, 50, 40, 255 } : RAYWHITE;
+
+    DrawText(clip, clipX + 2, y + 2, big, BLACK);
+    DrawText(clip, clipX, y, big, color);
+    DrawText(rest, x + 2, y + 16, small, BLACK);
+    DrawText(rest, x, y + 14, small, LIGHTGRAY);
 }
