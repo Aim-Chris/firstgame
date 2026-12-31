@@ -11,6 +11,7 @@
 #include <story/story.h>
 #include <player/health.h>
 #include <player/dev.h>
+#include <player/body.h>
 #include <enemies/enemy.h>
 #include <cutscene/cutscene.h>
 #include <gameplay/game.h>
@@ -106,6 +107,7 @@ PauseResult UpdateGame(Game *g, float dt)
         UpdateHealth(dt);
     } else {
         UpdatePlayer(&g->player, dt);
+        UpdatePlayerBody(&g->player, dt);
         UpdateHealth(dt);
         UpdateStory(dt);
         UpdateEnemies(&g->player, dt);

@@ -12,6 +12,7 @@
 #include <enemies/enemy.h>
 #include <cutscene/cutscene.h>
 #include <player/dev.h>
+#include <player/body.h>
 
 void InitWorld()
 {
@@ -32,6 +33,7 @@ void InitWorld()
     InitSnow();
     InitPistol();
     InitEnemies();
+    InitPlayerBody();
 }
 
 void UnloadWorld()
@@ -53,6 +55,7 @@ void UnloadWorld()
     UnloadItems();
     ClearCollisionBoxes();
     UnloadEnemies();
+    UnloadPlayerBody();
 }
 
 
@@ -123,6 +126,7 @@ void DrawFrame(Player *p, bool paused)
         ClearBackground(HealthSky());
             BeginMode3D(p->camera);
             DrawWorld();
+            DrawPlayerBody(p);
             DrawSnow(p->camera);   // after the world so it blends over it
             if (showBoxes) DrawCollisionBoxes();
         EndMode3D();
