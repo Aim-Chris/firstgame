@@ -18,7 +18,7 @@
 void InitWorld()
 {
     InitFog(SKY_COLOR);   // must come first, the others apply the fog shader
-    ClearCollisionBoxes();   // the buildings add their boxes as they load
+    ClearCollision();     // every model adds its shape as it loads
     InitRoadsideSet();
     InitRoad();
     InitBuilding();
@@ -54,7 +54,7 @@ void UnloadWorld()
     UnloadGasStation();
     UnloadChurch();
     UnloadItems();
-    ClearCollisionBoxes();
+    ClearCollision();
     UnloadEnemies();
     UnloadPlayerBody();
 }
@@ -79,15 +79,13 @@ void DrawWorld()
     DrawEnemies();
 }
 
-static bool showBoxes = false;   // toggled with G
+static bool showCollision = false;   // toggled with G
 
-static void DrawCollisionBoxes()
+void DrawCollisionLines(Vector3 center)
 {
-    rlDrawRenderBatchActive();    // flush, so the depth setting only affects the boxes
+    rlDrawRenderBatchActive();    // flush, so the depth setting only affects the lines
     rlDisableDepthTest();         // draw through walls
-    DrawBuildingBox();
-    DrawCarBox();
-    DrawBoxes();
+    DrawCollision(center);
     rlDrawRenderBatchActive();
     rlEnableDepthTest();
 }
@@ -115,7 +113,7 @@ void DrawHud(Player *p, bool paused)
 
 void DrawFrame(Player *p, bool paused)
 {
-    if (IsKeyPressed(KEY_G)) showBoxes = !showBoxes;
+    if (IsKeyPressed(KEY_G)) showCollision = !showCollision;
 
     UpdateFog(p->camera.position);
     UpdateSnow(p->camera.position, GetFrameTime());
@@ -130,7 +128,7 @@ void DrawFrame(Player *p, bool paused)
             DrawWorld();
             DrawPlayerBody(p);
             DrawSnow(p->camera);   // after the world so it blends over it
-            if (showBoxes) DrawCollisionBoxes();
+            if (showCollision) DrawCollisionLines(p->camera.position);
         EndMode3D();
         if (CutscenePlaying()) DrawCutscene();
         else                   DrawHud(p, paused);

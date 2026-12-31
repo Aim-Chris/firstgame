@@ -11,7 +11,6 @@ Model   buildingModel;
 float   buildingScale = 1.0f;
 Vector3 buildingOffset;   // centers the model and sets its bottom at y = 0
 float boxMinX, boxMaxX, boxMinZ, boxMaxZ;
-float boxHeight;   // real height of the building, for the debug outline
 
 void LoadBuilding()
 {
@@ -39,44 +38,30 @@ void LoadBuilding()
     boxMaxX = CORNER_CENTER + halfX;
     boxMinZ = CORNER_CENTER - halfZ;
     boxMaxZ = CORNER_CENTER + halfZ;
-    boxHeight = (b.max.y - b.min.y) * buildingScale;
+}
+
+Vector3 BuildingPosition()
+{
+    return (Vector3){ CORNER_CENTER + buildingOffset.x, buildingOffset.y, CORNER_CENTER + buildingOffset.z };
 }
 
 // Call after InitFog, since this applies the fog shader to the model
 void InitBuilding()
 {
     LoadBuilding();
+    if (buildingModel.meshCount == 0) return;
+
+    AddModelCollision(BUILDING_PATH, buildingModel, BuildingPosition(), 0.0f, buildingScale);
     ApplyFog(&buildingModel);
 }
 
 void DrawBuilding()
 {
     if (buildingModel.meshCount == 0) return;
-
-    Vector3 pos = { CORNER_CENTER + buildingOffset.x, buildingOffset.y,
-                    CORNER_CENTER + buildingOffset.z };
-
-    DrawModel(buildingModel, pos, buildingScale, WHITE);
+    DrawModel(buildingModel, BuildingPosition(), buildingScale, WHITE);
 }
 
 void UnloadBuilding()
 {
     if (buildingModel.meshCount > 0) UnloadModel(buildingModel);
-}
-
-// True if a player of this radius standing at (x, z) would be inside the building
-bool BuildingBlocks(float x, float z, float radius)
-{
-    if (buildingModel.meshCount == 0) return false;
-
-    return x > boxMinX - radius && x < boxMaxX + radius &&
-           z > boxMinZ - radius && z < boxMaxZ + radius;
-}
-
-void DrawBuildingBox(void)
-{
-    if (buildingModel.meshCount == 0) return;
-
-    DrawCubeWires((Vector3){ CORNER_CENTER, boxHeight / 2, CORNER_CENTER },
-                  boxMaxX - boxMinX, boxHeight, boxMaxZ - boxMinZ, RED);
 }

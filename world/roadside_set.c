@@ -11,12 +11,6 @@
 #define RS_SZ   1        // which side of the road: +1 or -1 (the road along x, so this is the z side)
 #define RS_X    37.0f    // where its near edge starts along the road
 
-// Solid parts, in the raw model's units. Ground, trees and power lines are left out.
-static const BoundingBox RS_BOXES[] = {
-    { {  11.9f, 0.0f, -9.0f  }, { 17.0f, 4.3f, -2.0f } },   // restroom
-    { { -10.1f, -0.1f, -56.3f }, { -9.4f, 0.9f, 61.3f } },   // guardrail along the road
-};
-
 static Model roadside;
 static float rsScale = 1.0f;
 static float rsWidth;    // footprint along x, after scaling and turning
@@ -61,8 +55,7 @@ void InitRoadsideSet()
     TraceLog(LOG_INFO, "ROADSIDE SET: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * rsScale, rsWidth, rsDepth);
 
-    AddModelBoxes(roadside, RS_BOXES, sizeof(RS_BOXES) / sizeof(RS_BOXES[0]),
-                  RoadsidePosition(), RS_YAW, rsScale);
+    AddModelCollision(RS_PATH, roadside, RoadsidePosition(), RS_YAW, rsScale);
     ApplyFog(&roadside);
 }
 

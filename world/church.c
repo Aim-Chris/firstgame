@@ -55,6 +55,7 @@ void InitChurch()
     TraceLog(LOG_INFO, "CHURCH: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * chScale, chWidth, chDepth);
 
+    AddModelCollision(CH_PATH, church, ChurchPosition(), CH_YAW, chScale);
     ApplyFog(&church);
 }
 

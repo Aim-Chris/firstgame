@@ -11,11 +11,6 @@
 #define CB_SX    1       // which corner of the junction: +1 or -1 on each axis
 #define CB_SZ   -1
 
-// Solid parts, in the raw model's units
-static const BoundingBox CB_BOXES[] = {
-    { { -3.3f, 0.19f, -6.33f }, { 4.92f, 6.48f, 2.4f } },   // the building
-};
-
 static Model cornerBuilding;
 static float cornerScale = 1.0f;
 static float cornerWidth;    // footprint along x, after scaling and turning
@@ -60,8 +55,7 @@ void InitCornerBuilding()
     TraceLog(LOG_INFO, "CORNER BUILDING: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * cornerScale, cornerWidth, cornerDepth);
 
-    AddModelBoxes(cornerBuilding, CB_BOXES, sizeof(CB_BOXES) / sizeof(CB_BOXES[0]),
-                  CornerBuildingPosition(), CB_YAW, cornerScale);
+    AddModelCollision(CB_PATH, cornerBuilding, CornerBuildingPosition(), CB_YAW, cornerScale);
     ApplyFog(&cornerBuilding);
 }
 

@@ -23,14 +23,20 @@
 #define EYE_ANIM_SPEED   14.0f  // how fast the camera moves between standing and crouching
 
 #define PLAYER_RADIUS    0.5f
+#define STAND_BODY       (EYE_HEIGHT + 0.2f)          // how tall you are for the collision
+#define CROUCH_BODY      (CROUCH_EYE_HEIGHT + 0.2f)
+#define STAIR_SMOOTH     12.0f  // how fast the camera catches up on stairs
 
 #define HUD_FONT    20
 #define HUD_PAD     10
 #define HUD_MARGIN  10
 #define HUD_LINE    26
 
+static float stairLag;   // how far the camera is still behind the feet after a step
+
 Player InitPlayer()
 {
+    stairLag = 0.0f;
     Player p = { 0 };
     p.feetY      = 0.0f;
     p.eyeHeight  = EYE_HEIGHT;
@@ -68,7 +74,9 @@ Vector3 GetForward(Player *p)
 
 static void UpdateCrouch(Player *p, float dt)
 {
-    p->crouching = IsKeyDown(KEY_LEFT_CONTROL);
+    Vector3 feet = { p->camera.position.x, p->feetY, p->camera.position.z };
+    bool noRoom = p->crouching && BodyHits(feet, PLAYER_RADIUS, STAND_BODY);   // something is above your head
+    p->crouching = IsKeyDown(KEY_LEFT_CONTROL) || noRoom;
 
     float target = p->crouching ? CROUCH_EYE_HEIGHT : EYE_HEIGHT;
     float t = EYE_ANIM_SPEED * dt;
@@ -151,25 +159,52 @@ static void UpdateVelocity(Player *p, Vector3 wishDir, float dt)
     }
 }
 
+// ---------- Stairs ----------
+
+// Moves the feet at once, but lets the camera follow smoothly
+static void ChangeFeet(Player *p, float feetY)
+{
+    stairLag += feetY - p->feetY;
+    if (stairLag >  1.0f) stairLag =  1.0f;
+    if (stairLag < -1.0f) stairLag = -1.0f;
+    p->feetY = feetY;
+}
+
+static void UpdateStairLag(float dt)
+{
+    float t = STAIR_SMOOTH * dt;
+    stairLag -= stairLag * (t > 1.0f ? 1.0f : t);
+}
+
 // ---------- Collision and movement ----------
 
-static bool IsBlocked(float x, float z, float feetY)
+static float BodyHeight(Player *p)
 {
-    return BuildingBlocks(x, z, PLAYER_RADIUS) || CarBlocks(x, z, feetY, PLAYER_RADIUS) ||
-           BoxesBlock(x, z, feetY, PLAYER_RADIUS);
+    return p->crouching ? CROUCH_BODY : STAND_BODY;
 }
 
-// Each axis separately, so you slide along walls instead of sticking to them
+// Slides along walls, and goes up and down stairs while you're on the ground
 static void MoveHorizontal(Player *p, float dt)
 {
-    float nextX = p->camera.position.x + p->velocity.x * dt;
-    if (IsBlocked(nextX, p->camera.position.z, p->feetY)) p->velocity.x = 0.0f;
-    else p->camera.position.x = nextX;
+    if (dt <= 0.0f) return;
 
-    float nextZ = p->camera.position.z + p->velocity.z * dt;
-    if (IsBlocked(p->camera.position.x, nextZ, p->feetY)) p->velocity.z = 0.0f;
-    else p->camera.position.z = nextZ;
+    Vector3 old = { p->camera.position.x, p->feetY, p->camera.position.z }, pos = old;
+    bool touched = MoveBody(&pos, p->velocity.x * dt, p->velocity.z * dt, PLAYER_RADIUS, BodyHeight(p), p->isGrounded);
+
+    p->camera.position.x = pos.x;
+    p->camera.position.z = pos.z;
+    ChangeFeet(p, pos.y);
+
+    if (touched) {     // keep only the speed along the wall
+        float before = sqrtf(p->velocity.x * p->velocity.x + p->velocity.z * p->velocity.z);
+        float vx = (pos.x - old.x) / dt, vz = (pos.z - old.z) / dt;
+        float after = sqrtf(vx * vx + vz * vz);
+        float scale = (after > before && after > 0.0f) ? before / after : 1.0f;
+        p->velocity.x = vx * scale;
+        p->velocity.z = vz * scale;
+    }
 }
+
 // ---------- Jumping and gravity ----------
 
 static void UpdateJump(Player *p)
@@ -182,20 +217,26 @@ static void UpdateJump(Player *p)
 
 static void UpdateGravity(Player *p, float dt)
 {
-    // Ground is the floor, or the top of the car or a box if you're above it
     float x = p->camera.position.x, z = p->camera.position.z;
-    float ground = fmaxf(CarTopAt(x, z, 0.0f), BoxTopAt(x, z, p->feetY));
+    float ground = GroundAt(x, z, p->feetY + STEP_HEIGHT);
 
     // Walked off an edge: you're no longer grounded
     if (p->feetY > ground + 0.01f) p->isGrounded = false;
 
     p->velocity.y += GRAVITY * dt;
-    p->feetY += p->velocity.y * dt;
+    float next = p->feetY + p->velocity.y * dt;
 
-    if (p->feetY <= ground) {
+    if (p->velocity.y > 0.0f) {
+        // Going up: stop when your head hits something
+        if (BodyHits((Vector3){ x, next, z }, PLAYER_RADIUS * 0.8f, BodyHeight(p))) p->velocity.y = 0.0f;
+        else p->feetY = next;
+    } else if (next <= ground) {
+        if (ground > p->feetY) ChangeFeet(p, ground);
         p->feetY = ground;
         p->velocity.y = 0.0f;
         p->isGrounded = true;
+    } else {
+        p->feetY = next;
     }
 }
 
@@ -203,7 +244,7 @@ static void UpdateGravity(Player *p, float dt)
 
 static void UpdatePlayerCamera(Player *p, Vector3 forward)
 {
-    p->camera.position.y = p->feetY + p->eyeHeight;
+    p->camera.position.y = p->feetY + p->eyeHeight - stairLag;
 
     p->camera.target = (Vector3){
         p->camera.position.x + forward.x,
@@ -224,6 +265,7 @@ void UpdatePlayer(Player *p, float dt)
     UpdateVelocity(p, GetWishDir(forward), dt);
     MoveHorizontal(p, dt);
     UpdateGravity(p, dt);
+    UpdateStairLag(dt);
     UpdatePlayerCamera(p, forward);
 }
 

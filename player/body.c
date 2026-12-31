@@ -166,7 +166,7 @@ void DrawPlayerBody(Player *p)
     float down = Clamp(-p->pitch / 1.5f, 0.0f, 1.0f);
     float run  = Clamp(Vector3Length(step) / FULL_RUN, 0.0f, 1.0f);
     float back = BODY_BACK + BODY_BACK_DOWN * down + BODY_BACK_RUN * run - CROUCH_FORWARD * CrouchAmount(p);
-    Vector3 pos = { p->camera.position.x - sinf(p->yaw) * back, p->feetY,
+    Vector3 pos = { p->camera.position.x - sinf(p->yaw) * back, p->camera.position.y - p->eyeHeight,
                     p->camera.position.z - cosf(p->yaw) * back };
     Matrix place = MatrixMultiply(MatrixScale(BODY_SIZE, BODY_SIZE, BODY_SIZE), MatrixRotateY(p->yaw));
     place = MatrixMultiply(place, MatrixTranslate(pos.x, pos.y, pos.z));

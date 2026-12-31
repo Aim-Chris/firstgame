@@ -23,6 +23,8 @@ static const Vector2 SPAWNS[] = {
 #define ENEMY_HEALTH    4        // body shots to kill one, a head shot counts as HEAD_DAMAGE
 #define HEAD_DAMAGE     2
 #define ENEMY_RADIUS    0.5f
+#define ENEMY_HEIGHT    2.6f
+#define REACH_UP        4.0f     // it can't hit you when your head is this far above its feet
 #define SEE_RANGE       26.0f    // starts following you from here
 #define LOSE_RANGE      50.0f    // gives up when you get this far away
 #define ENEMY_SPEED     4.5f     // the player runs at 10
@@ -113,7 +115,7 @@ void StartEnemies()
 
     for (int i = 0; i < ENEMY_COUNT; i++) {
         enemies[i] = (Enemy){ 0 };
-        enemies[i].pos    = (Vector3){ SPAWNS[i].x, 0.0f, SPAWNS[i].y };
+        enemies[i].pos    = (Vector3){ SPAWNS[i].x, GroundAt(SPAWNS[i].x, SPAWNS[i].y, 2.0f), SPAWNS[i].y };
         enemies[i].yaw    = GetRandomValue(0, 628) / 100.0f;
         enemies[i].life   = i * 13.7f;
         enemies[i].health = ENEMY_HEALTH;
@@ -146,20 +148,15 @@ void TurnToward(Enemy *e, Vector3 point, float dt)
     e->yaw += diff * Clamp(5.0f * dt, 0.0f, 1.0f);
 }
 
-bool EnemyBlocked(float x, float z)
-{
-    return BuildingBlocks(x, z, ENEMY_RADIUS) || CarBlocks(x, z, 0.0f, ENEMY_RADIUS);
-}
-
-// Each axis separately, so they slide along walls like the player. Returns false when stuck.
+// Slides along walls and uses stairs like the player. Returns false when stuck.
 bool MoveEnemy(Enemy *e, float dx, float dz)
 {
     float oldX = e->pos.x, oldZ = e->pos.z;
-    if (!EnemyBlocked(e->pos.x + dx, e->pos.z)) e->pos.x += dx;
-    if (!EnemyBlocked(e->pos.x, e->pos.z + dz)) e->pos.z += dz;
+    MoveBody(&e->pos, dx, dz, ENEMY_RADIUS, ENEMY_HEIGHT, true);
+    e->pos.y = GroundAt(e->pos.x, e->pos.z, e->pos.y + STEP_HEIGHT);
 
-    float moved = fabsf(e->pos.x - oldX) + fabsf(e->pos.z - oldZ);
-    return moved > 0.4f * (fabsf(dx) + fabsf(dz));
+    float moved = Vector2Distance((Vector2){ e->pos.x, e->pos.z }, (Vector2){ oldX, oldZ });
+    return moved > 0.4f * sqrtf(dx * dx + dz * dz);
 }
 
 void WalkToPlayer(Enemy *e, Vector3 player, float dt)
@@ -203,7 +200,8 @@ void UpdateAttack(Enemy *e, Vector3 player, float dt)
         TurnToward(e, player, dt);
     } else if (!e->hasHit) {
         e->hasHit = true;       // the swing lands on this frame, and only once
-        if (DistanceTo(e, player) < HIT_RANGE) {
+        bool sameHeight = player.y - e->pos.y < REACH_UP && player.y > e->pos.y;
+        if (sameHeight && DistanceTo(e, player) < HIT_RANGE) {
             hurtTimer = HURT_TIME;
             HurtPlayer(HIT_DAMAGE);
             StoryHurt();
@@ -396,16 +394,6 @@ void DrawEnemies()
 
 // ---------- Getting shot ----------
 
-// How far the bullet flies before it hits a building or a car
-float WallDistance(Ray ray)
-{
-    for (float d = 0.0f; d < SHOT_RANGE; d += 0.25f) {
-        Vector3 p = Vector3Add(ray.position, Vector3Scale(ray.direction, d));
-        if (p.y < 0.0f || BuildingBlocks(p.x, p.z, 0.0f) || CarBlocks(p.x, p.z, p.y, 0.0f)) return d;
-    }
-    return SHOT_RANGE;
-}
-
 void DamageEnemy(Enemy *e, int damage)
 {
     e->health -= damage;
@@ -423,7 +411,7 @@ void DamageEnemy(Enemy *e, int damage)
 void ShootEnemies(Camera3D camera)
 {
     Ray ray = { camera.position, Vector3Normalize(Vector3Subtract(camera.target, camera.position)) };
-    float  best   = WallDistance(ray);
+    float  best   = RayHitsWorld(ray, SHOT_RANGE);
     Enemy *target = NULL;
     int    damage = 0;
 
@@ -431,8 +419,8 @@ void ShootEnemies(Camera3D camera)
         Enemy *e = &enemies[i];
         if (e->state >= ENEMY_DYING) continue;
 
-        BoundingBox body = { { e->pos.x - 0.42f, 0.0f, e->pos.z - 0.42f },
-                             { e->pos.x + 0.42f, 2.55f, e->pos.z + 0.42f } };
+        BoundingBox body = { { e->pos.x - 0.42f, e->pos.y, e->pos.z - 0.42f },
+                             { e->pos.x + 0.42f, e->pos.y + 2.55f, e->pos.z + 0.42f } };
         RayCollision head  = GetRayCollisionSphere(ray, HeadPoint(e), HEAD_RADIUS);
         RayCollision torso = GetRayCollisionBox(ray, body);
 

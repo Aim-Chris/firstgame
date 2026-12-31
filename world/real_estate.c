@@ -12,11 +12,6 @@
 
 extern float boxMaxZ;    // far edge of the flat concrete building (from building.c)
 
-// Solid parts, in the raw model's units
-static const BoundingBox RE_BOXES[] = {
-    { { -12.05f, 0.0f, -14.0f }, { 12.05f, 23.2f, 0.18f } },   // the building
-};
-
 static Model realEstate;
 static float reScale = 1.0f;
 static float reWidth;    // footprint along x, after scaling and turning
@@ -62,8 +57,7 @@ void InitRealEstate()
     TraceLog(LOG_INFO, "REAL ESTATE: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * reScale, reWidth, reDepth);
 
-    AddModelBoxes(realEstate, RE_BOXES, sizeof(RE_BOXES) / sizeof(RE_BOXES[0]),
-                  RealEstatePosition(), RE_YAW, reScale);
+    AddModelCollision(RE_PATH, realEstate, RealEstatePosition(), RE_YAW, reScale);
     ApplyFog(&realEstate);
 }
 

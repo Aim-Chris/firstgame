@@ -13,15 +13,6 @@
 
 extern float schoolDepth;   // footprint of the school along z (from school.c)
 
-// The fence as four walls, in the raw model's units. The gap on the +z side is the gate.
-static const BoundingBox PG_BOXES[] = {
-    { { -20.1f, 0.0f,  14.56f }, { -1.8f, 2.0f,  15.07f } },   // +z side, left of the gate
-    { {   1.9f, 0.0f,  14.56f }, { 20.1f, 2.0f,  15.07f } },   // +z side, right of the gate
-    { { -20.1f, 0.0f, -15.07f }, { 20.1f, 2.0f, -14.56f } },   // -z side
-    { {  19.6f, 0.0f, -15.1f  }, { 20.1f, 2.0f,  15.1f  } },   // +x side
-    { { -20.1f, 0.0f, -15.1f  }, { -19.6f, 2.0f, 15.1f  } },   // -x side
-};
-
 static Model playground;
 static float pgScale = 1.0f;
 static float pgWidth;    // footprint along x, after scaling and turning
@@ -67,8 +58,7 @@ void InitPlayground()
     TraceLog(LOG_INFO, "PLAYGROUND: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * pgScale, pgWidth, pgDepth);
 
-    AddModelBoxes(playground, PG_BOXES, sizeof(PG_BOXES) / sizeof(PG_BOXES[0]),
-                  PlaygroundPosition(), PG_YAW, pgScale);
+    AddModelCollision(PG_PATH, playground, PlaygroundPosition(), PG_YAW, pgScale);
     ApplyFog(&playground);
 }
 

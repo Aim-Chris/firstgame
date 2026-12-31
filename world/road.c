@@ -66,6 +66,12 @@ void LoadStraight()   // needs roadScale, so call after LoadJunction
                                               -(b.min.z + b.max.z) / 2);
 }
 
+Vector3 TJunctionPosition()
+{
+    // Its near edge sits on ROAD_END_Z, so it continues the road past the cut
+    return (Vector3){ TJ_X, TJ_Y, ROAD_END_Z + tjDepth / 2 + TJ_Z };
+}
+
 void LoadTJunction()   // needs roadScale, so call after LoadJunction
 {
     tjModel = LoadModel(TJ_PATH);
@@ -101,7 +107,10 @@ void InitRoad()
 
     ApplyFog(&roadModel);
     ApplyFog(&straightModel);
-    if (tjModel.meshCount > 0) ApplyFog(&tjModel);
+    if (tjModel.meshCount > 0) {
+        AddModelCollision(TJ_PATH, tjModel, TJunctionPosition(), TJ_YAW, roadScale);
+        ApplyFog(&tjModel);
+    }
 }
 
 void DrawStraight(Vector3 pos, float yaw)
@@ -125,8 +134,7 @@ void DrawTJunction()
 {
     if (tjModel.meshCount == 0) return;
 
-    // Its near edge sits on ROAD_END_Z, so it continues the road past the cut
-            DrawModelEx(tjModel, (Vector3){ TJ_X, TJ_Y, ROAD_END_Z + tjDepth / 2 + TJ_Z }, (Vector3){ 0, 1, 0 },
+    DrawModelEx(tjModel, TJunctionPosition(), (Vector3){ 0, 1, 0 },
                 TJ_YAW, (Vector3){ roadScale, roadScale, roadScale }, WHITE);
 }
 

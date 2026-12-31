@@ -12,11 +12,6 @@
 #define PA_SX   1       // which side of the road: +1 or -1
 #define PA_Z    -90.0f   // where its center sits along the road
 
-// Solid parts, in the raw model's units
-static const BoundingBox PA_BOXES[] = {
-    { { -0.1f, 0.0f, -12.3f }, { 60.1f, 17.4f, 1.6f } },   // the building, balconies included
-};
-
 static Model panel;
 static float paScale = 1.0f;
 static float paWidth;    // footprint along x, after scaling and turning
@@ -57,8 +52,7 @@ void InitPanelApartment()
     TraceLog(LOG_INFO, "PANEL APARTMENT: height %.2f, footprint %.2f x %.2f (after scaling)",
              (b.max.y - b.min.y) * paScale, paWidth, paDepth);
 
-    AddModelBoxes(panel, PA_BOXES, sizeof(PA_BOXES) / sizeof(PA_BOXES[0]),
-                  PanelApartmentPosition(), PA_YAW, paScale);
+    AddModelCollision(PA_PATH, panel, PanelApartmentPosition(), PA_YAW, paScale);
     ApplyFog(&panel);
 }
 

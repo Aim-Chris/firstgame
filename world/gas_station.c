@@ -11,24 +11,6 @@
 #define GAS_SZ   -1
 #define GAS_Y     -0.3f    // raise or lower the station. Negative sinks it into the road
 
-// Solid parts, in the raw model's units. The canopy roof and the asphalt are left out.
-static const BoundingBox GAS_BOXES[] = {
-    { {  -2.6f,  0.0f, -29.8f }, { 11.7f,  5.2f, -13.6f } },   // store
-    { {  20.6f, -0.1f, -21.7f }, { 25.3f,  3.6f, -13.9f } },   // bathrooms
-    { {  23.0f,  0.0f, -22.9f }, { 25.0f,  1.1f, -21.7f } },   // dumpster
-    { {  21.6f,  0.0f, -23.3f }, { 22.4f,  0.9f, -22.5f } },   // trash can
-    { {  -2.0f,  0.1f, -14.1f }, { -0.1f,  2.1f, -13.3f } },   // ice machine
-    { { -10.0f, -0.3f,  15.0f }, { -9.6f, 10.3f,  18.1f } },   // sign pole
-    { { -1.33f,  0.0f, -1.69f }, { -0.62f, 6.8f, -0.57f } },   // canopy pillars
-    { { -1.33f,  0.0f,  8.31f }, { -0.62f, 6.8f,  9.43f } },
-    { { 12.69f,  0.0f, -1.69f }, { 13.4f,  6.8f, -0.57f } },
-    { { 12.69f,  0.0f,  8.31f }, { 13.4f,  6.8f,  9.43f } },
-    { {  -1.6f,  0.1f,   0.6f }, { -0.8f,  2.9f,   1.8f } },   // fuel pumps
-    { {  -1.6f,  0.1f,   6.0f }, { -0.8f,  2.9f,   7.3f } },
-    { {  12.4f,  0.1f,   0.6f }, { 13.2f,  2.9f,   1.8f } },
-    { {  12.4f,  0.1f,   6.0f }, { 13.2f,  2.9f,   7.3f } },
-};
-
 static Model gasStation;
 static float gasScale = 1.0f;
 static float gasWidth;    // footprint along x, after scaling and turning
@@ -69,8 +51,7 @@ void InitGasStation()
     gasStation.transform = MatrixTranslate(-(b.min.x + b.max.x) / 2,
                                            -b.min.y,
                                            -(b.min.z + b.max.z) / 2);
-    AddModelBoxes(gasStation, GAS_BOXES, sizeof(GAS_BOXES) / sizeof(GAS_BOXES[0]),
-                  GasStationPosition(), GAS_YAW, gasScale);
+    AddModelCollision(GAS_PATH, gasStation, GasStationPosition(), GAS_YAW, gasScale);
     ApplyFog(&gasStation);
 }
 

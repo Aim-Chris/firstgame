@@ -1,5 +1,6 @@
 #pragma once
 #include "player/player.h"
+#include <world/collision.h>
 
 #define ROAD_SIZE 30.0f
 #define SKY_COLOR (Color){ 150, 152, 149, 255 }   // light fog grey
@@ -37,23 +38,6 @@ void UnloadCar();
 void InitSchool();
 void DrawSchool();
 void UnloadSchool();
-
-bool BuildingBlocks(float x, float z, float radius);
-bool  CarBlocks(float x, float z, float feetY, float radius);
-
-// Shared building collision boxes (collision.c)
-void  ClearCollisionBoxes();
-void  AddCollisionBox(BoundingBox b);
-void  AddModelBox(Model model, BoundingBox local, Vector3 pos, float yaw, float scale);
-void  AddModelBoxes(Model model, const BoundingBox *local, int count,
-                    Vector3 pos, float yaw, float scale);
-bool  BoxesBlock(float x, float z, float feetY, float radius);
-float BoxTopAt(float x, float z, float feetY);
-void  DrawBoxes();
-
-void DrawBuildingBox(void);
-void DrawCarBox(void);
-float CarTopAt(float x, float z, float radius);
 
 void InitGasStation();
 void DrawGasStation();
