@@ -4,6 +4,7 @@
 #include <music/music.h>
 #include <window/window.h>
 #include <items/item.h>
+#include <inventory/inventory.h>
 #include <net/net.h>
 #include <net/remote.h>
 #include <settings/settings.h>
@@ -53,6 +54,7 @@ void StartGame(Game *g)
 
 void EndGame(Game *g)
 {
+    CloseInventory(&g->player);
     StopCutscene();
     StopEnemies();
     EndStory();
@@ -79,6 +81,31 @@ void ResumeGame(Game *g)
     DisableCursor();
 }
 
+// ---------- Inventory ----------
+
+void ShowInventory()
+{
+    OpenInventory();
+    EnableCursor();
+}
+
+// TAB or ESC closes it again. The same little wait as after the pause menu, because of the mouse.
+void RunInventory(Game *g, float dt)
+{
+    if (IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_ESCAPE)) {
+        CloseInventory(&g->player);
+        ResumeGame(g);
+        return;
+    }
+    UpdateInventory(&g->player, dt);
+}
+
+// Not while you switch to another window with ALT + TAB
+bool InventoryKey()
+{
+    return IsKeyPressed(KEY_TAB) && !IsKeyDown(KEY_LEFT_ALT) && !CutscenePlaying() && !IsDead();
+}
+
 // ---------- One frame ----------
 
 // Returns PAUSE_MAIN_MENU or PAUSE_QUIT when the player picked one of them in the pause menu
@@ -91,13 +118,17 @@ PauseResult UpdateGame(Game *g, float dt)
 
     PauseResult result = PAUSE_NONE;
 
-    if (!g->paused && IsKeyPressed(KEY_ESCAPE)) {
+    if (InventoryOpen()) {
+        RunInventory(g, dt);
+    } else if (!g->paused && IsKeyPressed(KEY_ESCAPE)) {
         PauseGame(g);
     } else if (g->paused) {
         result = UpdatePauseMenu();
         if (result == PAUSE_RESUME) { ResumeGame(g); result = PAUSE_NONE; }
     } else if (g->settleFrames > 0) {
         g->settleFrames--;
+    } else if (InventoryKey()) {
+        ShowInventory();
     } else if (CutscenePlaying()) {
         UpdateCutscene(&g->player, dt);
     } else if (IsDead()) {
@@ -132,7 +163,7 @@ bool RunGame()
         if (result == PAUSE_MAIN_MENU) { backToMenu = true; break; }
         if (result == PAUSE_QUIT)      break;
 
-        DrawFrame(&game.player, game.paused || game.settleFrames > 0);
+        DrawFrame(&game.player, game.paused || InventoryOpen() || game.settleFrames > 0);
     }
 
     // One empty frame, so the click or Enter that picked "Back to Main Menu"

@@ -6,6 +6,7 @@
 void  StartHealth();                      // a new game: full health
 void  StopHealth();                       // normal fog again
 void  HurtPlayer(float amount);
+void  HealPlayer(float amount);
 float GetHealth();
 bool  IsDead();
 void  UpdateHealth(float dt);             // every frame while she's alive

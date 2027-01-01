@@ -63,6 +63,8 @@ void RewindSong()
 
 void LoadCarSounds()
 {
+    if (!IsAudioDeviceReady()) return;      // no speakers or headphones: the game just stays quiet
+
     engine    = LoadMusicStream("assets/sounds/car_engine.wav");
     party     = LoadMusicStream("assets/sounds/party.wav");
     song      = LoadMusicStream(SONG_PATH);

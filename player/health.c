@@ -6,7 +6,7 @@
 
 #define MAX_HEALTH   100.0f
 #define HEAL_DELAY   6.0f     // seconds without getting hit before she heals
-#define HEAL_SPEED   8.0f     // health per second, 0 = never heals
+#define HEAL_SPEED   0.0f     // health per second. 0 = she only heals with things from the case, it was 8 before
 #define FOG_SPEED    1.5f     // how fast the fog follows her health
 
 #define BAR_WIDTH    320      // sizes at 1080p, they scale with the window
@@ -82,6 +82,11 @@ void HurtPlayer(float amount)
 {
     health   = Clamp(health - amount, 0.0f, MAX_HEALTH);
     sinceHit = 0.0f;
+}
+
+void HealPlayer(float amount)
+{
+    health = Clamp(health + amount, 0.0f, MAX_HEALTH);
 }
 
 float GetHealth()

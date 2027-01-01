@@ -5,6 +5,7 @@
 #include <world/world.h>
 #include <world/her_car.h>
 #include <items/item.h>
+#include <inventory/inventory.h>
 #include <net/remote.h>
 #include <crosshair/crosshair.h>
 #include <pause_menu/pause.h>
@@ -36,6 +37,8 @@ void InitWorld()
     InitHerCar();
     InitSnow();
     InitPistol();
+    InitSupplies();
+    InitInventory();
     InitEnemies();
     InitPlayerBody();
     LoadStage();          // the cutscene, so it starts right away when you click on single player
@@ -59,6 +62,7 @@ void UnloadWorld()
     UnloadGasStation();
     UnloadChurch();
     UnloadItems();
+    UnloadInventory();
     ClearCollision();
     UnloadEnemies();
     UnloadPlayerBody();
@@ -110,7 +114,7 @@ void DrawHud(Player *p, bool paused)
     if (HeldItem() >= 0) DrawAmmo();
     if (!paused) DrawItemPrompt();
     DrawPlayerCoords(p);
-    DrawText("WASD - Move | Mouse - Look | Space - Jump | F11 - Fullscreen | ESC - Menu", 10, 10, 20, DARKGRAY);
+    DrawText("WASD - Move | Mouse - Look | Space - Jump | TAB - Inventory | F11 - Fullscreen | ESC - Menu", 10, 10, 20, DARKGRAY);
     DrawFPS(10, 40);
     DrawDevMode();
     DrawHealthBar();
@@ -136,11 +140,13 @@ void DrawFrame(Player *p, bool paused)
             else                    DrawWorld();
             DrawCutsceneTown(p->camera);
             DrawPlayerBody(p);
+            if (!CutscenePlaying()) DrawItemGlints(p->camera);
             if (!CutsceneInCar()) DrawSnow(p->camera);   // after the world so it blends over it
             if (showCollision) DrawCollisionLines(p->camera.position);
         EndMode3D();
         if (CutscenePlaying()) DrawCutscene();
-        else                   DrawHud(p, paused);
-        if (paused) DrawPauseMenu();
+        else if (!InventoryOpen()) DrawHud(p, paused);
+        if (InventoryOpen())   DrawInventory();
+        else if (paused)       DrawPauseMenu();
     EndDrawing();
 }

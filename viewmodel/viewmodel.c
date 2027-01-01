@@ -1,6 +1,8 @@
 #include <raylib.h>
 #include <raymath.h>
 #include <player/rig.h>
+#include <items/item.h>
+#include <inventory/case.h>
 #include <viewmodel/viewmodel.h>
 
 #define ARMS_PATH     "assets/player/mc_body.glb"
@@ -17,7 +19,6 @@
 #define SHOULDER_Z    -0.06f
 
 #define CLIP_SIZE     8         // shots in one clip
-#define START_RESERVE 32        // extra bullets at the start of a game
 #define LOW_AMMO      2         // the counter turns red from here
 
 #define EQUIP_TIME    0.35f
@@ -108,7 +109,6 @@ static bool  ready;
 static bool  fired;             // a shot nobody has asked about yet
 
 static int   inClip    = CLIP_SIZE;
-static int   reserve   = START_RESERVE;
 static bool  reloading;         // the new clip isn't in yet
 static bool  wasEmpty;          // the reload started with an empty gun, so the slide is open
 
@@ -260,28 +260,29 @@ bool ViewmodelFired()
 void ResetAmmo()
 {
     inClip     = CLIP_SIZE;
-    reserve    = START_RESERVE;
     reloading  = false;
     reloadTime = RELOAD_TIME;
 }
 
+int ClipAmmo()
+{
+    return inClip;
+}
+
 void StartReload()
 {
-    if (inClip == CLIP_SIZE || reserve == 0) return;
+    if (inClip == CLIP_SIZE || CountInCase(pistolAmmoId) == 0) return;
     reloading  = true;
     wasEmpty   = (inClip == 0);
     reloadTime = 0.0f;
 }
 
-// The bullets count from the moment the new clip is in the gun
+// The bullets come out of the case at the moment the new clip is in the gun
 void FinishReload()
 {
     if (!reloading || reloadTime < RELOAD_TIME * CLIP_IN) return;
 
-    int missing = CLIP_SIZE - inClip;
-    int taken   = (missing < reserve) ? missing : reserve;
-    inClip   += taken;
-    reserve  -= taken;
+    inClip   += TakeFromCase(pistolAmmoId, CLIP_SIZE - inClip);
     reloading = false;
 }
 
@@ -553,7 +554,7 @@ void DrawAmmo()
 
     int big = 40, small = 24, margin = 30;
     const char *clip = TextFormat("%d", inClip);
-    const char *rest = TextFormat("/ %d", reserve);
+    const char *rest = TextFormat("/ %d", CountInCase(pistolAmmoId));
     int restWidth = MeasureText(rest, small);
     int x = GetScreenWidth() - margin - restWidth;
     int y = GetScreenHeight() - 62;
