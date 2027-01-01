@@ -24,6 +24,11 @@ static float lineTime;        // how long the first line has been showing
 
 static Sound voice;           // the line she is saying right now
 
+#define LOUD_RATE    30       // the loudness of the voice is measured this many times every second
+#define LOUD_MAX     600      // 20 seconds is enough for every line
+static float loudness[LOUD_MAX];
+static int   loudCount;
+
 // ---------- Voice ----------
 
 // "I'm fine. Really!" becomes "im_fine_really", so every line finds its own file
@@ -43,6 +48,27 @@ void StopVoice()
 {
     if (IsSoundValid(voice)) UnloadSound(voice);
     voice = (Sound){ 0 };
+    loudCount = 0;
+}
+
+// Goes through the recording and remembers how loud every moment is
+void MeasureVoice(Wave wave)
+{
+    float *samples = LoadWaveSamples(wave);
+    int    part    = wave.sampleRate / LOUD_RATE;
+    float  loudest = 0.001f;
+
+    for (loudCount = 0; loudCount < LOUD_MAX && (loudCount + 1) * part <= (int)wave.frameCount; loudCount++) {
+        float sum = 0.0f;
+        for (int i = 0; i < part; i++) {
+            float s = samples[(loudCount * part + i) * wave.channels];
+            sum += s * s;
+        }
+        loudness[loudCount] = sqrtf(sum / part);
+        loudest = fmaxf(loudest, loudness[loudCount]);
+    }
+    for (int i = 0; i < loudCount; i++) loudness[i] /= loudest;
+    UnloadWaveSamples(samples);
 }
 
 // Plays the recording of the first line. Without a file you only see the subtitle.
@@ -58,7 +84,11 @@ void StartVoice()
         return;
     }
 
-    voice = LoadSound(path);
+    Wave wave = LoadWave(path);
+    if (!IsWaveValid(wave)) return;
+    voice = LoadSoundFromWave(wave);
+    MeasureVoice(wave);
+    UnloadWave(wave);
     if (!IsSoundValid(voice)) return;
     SetSoundVolume(voice, VOICE_VOLUME);
     PlaySound(voice);
@@ -87,6 +117,21 @@ void ClearLines()
 bool IsTalking()
 {
     return lineCount > 0;
+}
+
+float VoiceLoudness()
+{
+    if (lineCount == 0 || lineTime >= lines[0].seconds) return 0.0f;
+
+    if (loudCount > 0) {
+        int i = (int)(lineTime * LOUD_RATE);
+        return i < loudCount ? loudness[i] : 0.0f;
+    }
+
+    // No recording: about five syllables every second, with little breaks
+    if (lineTime > lines[0].seconds * 0.75f) return 0.0f;
+    float word = Clamp(sinf(lineTime * 4.3f) * 2.0f + 1.4f, 0.0f, 1.0f);
+    return fabsf(sinf(lineTime * 15.0f)) * word * 0.8f;
 }
 
 void NextLine()

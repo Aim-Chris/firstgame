@@ -3,6 +3,7 @@
 #include <player/player.h>
 #include <rlgl.h>
 #include <world/world.h>
+#include <world/her_car.h>
 #include <items/item.h>
 #include <net/remote.h>
 #include <crosshair/crosshair.h>
@@ -11,6 +12,7 @@
 #include <player/health.h>
 #include <enemies/enemy.h>
 #include <cutscene/cutscene.h>
+#include <cutscene/stage.h>
 #include <player/dev.h>
 #include <player/body.h>
 #include <viewmodel/viewmodel.h>
@@ -31,10 +33,12 @@ void InitWorld()
     InitGasStation();
     InitChurch();
     InitCar();
+    InitHerCar();
     InitSnow();
     InitPistol();
     InitEnemies();
     InitPlayerBody();
+    LoadStage();          // the cutscene, so it starts right away when you click on single player
 }
 
 void UnloadWorld()
@@ -43,6 +47,7 @@ void UnloadWorld()
     UnloadBuilding();
     UnloadRealEstate();
     UnloadCar();
+    UnloadHerCar();
     UnloadSnow();
     UnloadFog();
     UnloadSchool();
@@ -57,6 +62,7 @@ void UnloadWorld()
     ClearCollision();
     UnloadEnemies();
     UnloadPlayerBody();
+    UnloadStage();
 }
 
 
@@ -69,6 +75,7 @@ void DrawWorld()
     DrawRemotePlayers();
     DrawPlayground();
     DrawCars();
+    DrawHerCar();
     DrawSchool();
     DrawPanelApartment();
     DrawCornerBuilding();
@@ -123,11 +130,13 @@ void DrawFrame(Player *p, bool paused)
                  p->camera.position.x, p->camera.position.z);
 
     BeginDrawing();
-        ClearBackground(HealthSky());
+        ClearBackground(CutscenePlaying() ? CutsceneSky() : HealthSky());
             BeginMode3D(p->camera);
-            DrawWorld();
+            if (CutsceneHasWorld()) DrawCutsceneWorld(p->camera);
+            else                    DrawWorld();
+            DrawCutsceneTown(p->camera);
             DrawPlayerBody(p);
-            DrawSnow(p->camera);   // after the world so it blends over it
+            if (!CutsceneInCar()) DrawSnow(p->camera);   // after the world so it blends over it
             if (showCollision) DrawCollisionLines(p->camera.position);
         EndMode3D();
         if (CutscenePlaying()) DrawCutscene();

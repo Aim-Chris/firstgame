@@ -86,6 +86,7 @@ PauseResult UpdateGame(Game *g, float dt)
 {
     UpdateFullscreen();
     UpdateMusic(g->music);
+    SetMusicVolume(g->music, CutscenePlaying() ? MUSIC_VOLUME * CutsceneMusic() : MUSIC_VOLUME);
     if (!CutscenePlaying()) g->player.camera.fovy = settings.fov;   // so the FOV slider works while paused too
 
     PauseResult result = PAUSE_NONE;

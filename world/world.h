@@ -13,6 +13,7 @@ void DrawFrame(Player *p, bool paused);
 void InitWorld();
 void UnloadWorld();
 
+extern Shader fogShader;
 void InitFog(Color color);
 void ApplyFog(Model *model);
 void UpdateFog(Vector3 cameraPos);
