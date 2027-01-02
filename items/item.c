@@ -4,12 +4,11 @@
 #include <rlgl.h>
 #include <world/world.h>
 #include <items/item.h>
-#include <inventory/case.h>
+#include <inventory/bag.h>
 #include <viewmodel/viewmodel.h>
 
 #define MAX_ITEM_TYPES   16
 #define MAX_WORLD_ITEMS  96
-#define MAX_SLOTS         5      // number keys 1 to 5
 #define PICKUP_RANGE      2.5f   // how close you have to be to pick something up
 #define PICKUP_HEIGHT     3.5f   // and how far above or below it
 #define MESSAGE_TIME      2.5f   // how long "Picked up ..." stays on screen
@@ -46,7 +45,7 @@ static int       itemCount;
 static int       startItems;     // the first ones belong to the world, the ones after that were dropped
 
 static int   selectedSlot;       // 0 = hands empty
-static int   lastHeld = -1;      // what was in your hand last frame, to spot a new equip
+static int   lastHeld = -1;      // what was in your hand last frame, to spot a change
 
 static int   nearest = -1;       // index of the item you can pick up right now
 static float messageTimer;
@@ -99,7 +98,7 @@ void LayItemDown(int id)
     t->restHeight = (alongX ? t->size.z : t->size.x) * t->scale / 2;
 }
 
-void SetItemCase(int id, int width, int height, const char *iconPath, const char *text)
+void SetItemBag(int id, int width, int height, const char *iconPath, const char *text)
 {
     if (!ItemExists(id)) return;
 
@@ -121,9 +120,12 @@ void SetItemHeal(int id, float heal)
     if (ItemExists(id)) types[id].info.heal = heal;
 }
 
-void SetItemSlot(int id, int slot)
+void SetItemWeapon(int id, int slot, const Weapon *weapon)
 {
-    if (ItemExists(id)) types[id].info.slot = (int)Clamp(slot, 0, MAX_SLOTS);
+    if (!ItemExists(id)) return;
+    types[id].info.slot   = slot;
+    types[id].info.weapon = weapon;
+    AddWeapon(weapon);
 }
 
 void SetItemLift(int id, float lift)
@@ -173,7 +175,7 @@ bool DropItem(int id, int count, Vector3 feet, float yaw)
     return true;
 }
 
-// Puts every item back where it was and empties the case, for a new game
+// Puts every item back where it was and empties the bag, for a new game
 void ResetItems()
 {
     itemCount = startItems;
@@ -181,15 +183,23 @@ void ResetItems()
         items[i].active = true;
         items[i].count  = items[i].startCount;
     }
-    ClearCase();
+    ClearBag();
 
     selectedSlot = 0;
     lastHeld     = -1;
+    HoldWeapon(NULL);
     nearest      = -1;
     messageTimer = 0.0f;
 }
 
 // ---------- Picking up ----------
+
+// The weapon in this slot, or -1
+int SlotItem(int slot)
+{
+    BagItem *it = GetSlotItem(slot);
+    return it ? it->type : -1;
+}
 
 void ShowItemMessage(const char *text, Color color)
 {
@@ -207,14 +217,17 @@ const char *CountedName(const ItemInfo *info, int count)
 void PickUp(WorldItem *it)
 {
     const ItemInfo *info = &types[it->type].info;
-    int left  = AddToCase(it->type, it->count);
+    int left  = AddToBag(it->type, it->count);
     int taken = it->count - left;
     it->count  = left;
     it->active = left > 0;
 
-    if (taken == 0)          ShowItemMessage(TextFormat("No room for %s. Press TAB and make some space.", info->name), (Color){ 220, 90, 70, 255 });
-    else if (info->slot > 0) ShowItemMessage(TextFormat("Picked up %s - press %d to equip", info->name, info->slot), YELLOW);
-    else                     ShowItemMessage(TextFormat("Picked up %s", CountedName(info, taken)), YELLOW);
+    if (taken == 0)
+        ShowItemMessage(TextFormat("No room for %s. Press TAB and make some space.", info->name), (Color){ 220, 90, 70, 255 });
+    else if (SlotItem(info->slot) == it->type)
+        ShowItemMessage(TextFormat("Picked up %s - press %d to equip", info->name, info->slot), YELLOW);
+    else
+        ShowItemMessage(TextFormat("Picked up %s", CountedName(info, taken)), YELLOW);
 }
 
 // The closest item within pickup range, or -1
@@ -236,15 +249,7 @@ int FindNearest(Vector3 playerPos)
 
 bool HasItem(int id)
 {
-    return CountInCase(id) > 0;
-}
-
-// What a number key takes out, or -1
-int SlotItem(int slot)
-{
-    for (int id = 0; id < typeCount; id++)
-        if (slot > 0 && types[id].info.slot == slot && HasItem(id)) return id;
-    return -1;
+    return CountInBag(id) > 0;
 }
 
 int HeldItem()
@@ -252,17 +257,16 @@ int HeldItem()
     return SlotItem(selectedSlot);
 }
 
-void HoldItem(int id)
+void HoldSlot(int slot)
 {
-    int slot = ItemExists(id) ? types[id].info.slot : 0;
     selectedSlot = (selectedSlot == slot) ? 0 : slot;
 }
 
-// Number keys 1 to 5 pick a slot. Pressing the selected slot again puts the gun away.
+// 1 primary, 2 secondary, 3 melee. Pressing the same key again puts the weapon away.
 void UpdateSlotKeys()
 {
-    for (int s = 1; s <= MAX_SLOTS; s++)
-        if (IsKeyPressed(KEY_ONE + s - 1) && SlotItem(s) >= 0) HoldItem(SlotItem(s));
+    for (int s = 1; s <= SLOT_COUNT; s++)
+        if (IsKeyPressed(KEY_ZERO + s) && SlotItem(s) >= 0) HoldSlot(s);
 
     if (SlotItem(selectedSlot) < 0) selectedSlot = 0;     // she dropped it
 }
@@ -279,11 +283,11 @@ void UpdateItems(Vector3 playerPos, float dt)
 
     UpdateSlotKeys();
 
-    // Play the draw animation when a gun comes out, then let it run
+    // Play the draw animation when another weapon comes out, then let it run
     int held = HeldItem();
-    if (held >= 0 && held != lastHeld) ViewmodelEquip();
+    if (held != lastHeld) HoldWeapon(held >= 0 ? types[held].info.weapon : NULL);
     lastHeld = held;
-    if (held >= 0) UpdateViewmodel(dt);
+    UpdateViewmodel(dt);
 }
 
 // ---------- Drawing ----------
@@ -353,12 +357,12 @@ void EnsureGunTarget()
     gunTarget = LoadRenderTexture(w, h);
 }
 
-// The animated gun, drawn from a fixed camera into its own texture,
+// The weapon in her hands, drawn from a fixed camera into its own texture,
 // then laid over the screen, so it never clips into walls.
 // Call after EndMode3D.
 void DrawHeldItem()
 {
-    if (HeldItem() < 0 || !ViewmodelReady()) return;
+    if (HeldItem() < 0) return;
 
     EnsureGunTarget();
 
@@ -389,7 +393,7 @@ void DrawWeaponHud()
     const int w = 230, h = 40, gap = 6, margin = 30, bottomMargin = 80;
 
     int y = GetScreenHeight() - bottomMargin - h;
-    for (int s = MAX_SLOTS; s >= 1; s--) {
+    for (int s = SLOT_COUNT; s >= 1; s--) {
         int id = SlotItem(s);
         if (id < 0) continue;
 

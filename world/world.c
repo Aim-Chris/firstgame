@@ -36,7 +36,10 @@ void InitWorld()
     InitCar();
     InitHerCar();
     InitSnow();
+    InitViewmodel();      // her arms, before the weapons
     InitPistol();
+    InitShotgun();
+    InitPipe();
     InitSupplies();
     InitInventory();
     InitEnemies();
@@ -109,9 +112,9 @@ void DrawHud(Player *p, bool paused)
         return;
     }
     DrawHeldItem();
-    if (!paused) DrawCrosshair(HeldItem() >= 0);   // crosshair with a gun
+    if (!paused) DrawCrosshair(HoldingGun());   // crosshair with a gun
     DrawWeaponHud();
-    if (HeldItem() >= 0) DrawAmmo();
+    DrawAmmo();
     if (!paused) DrawItemPrompt();
     DrawPlayerCoords(p);
     DrawText("WASD - Move | Mouse - Look | Space - Jump | TAB - Inventory | F11 - Fullscreen | ESC - Menu", 10, 10, 20, DARKGRAY);

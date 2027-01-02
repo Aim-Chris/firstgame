@@ -1,7 +1,7 @@
 #pragma once
 #include <player/player.h>
 
-// The case. TAB opens it and the game stands still.
+// Her backpack and her three weapons. TAB opens it and the game stands still.
 void InitInventory();
 void UnloadInventory();
 void OpenInventory();

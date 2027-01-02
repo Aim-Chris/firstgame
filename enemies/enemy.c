@@ -20,8 +20,7 @@ static const Vector2 SPAWNS[] = {
 };
 #define ENEMY_COUNT ((int)(sizeof(SPAWNS) / sizeof(SPAWNS[0])))
 
-#define ENEMY_HEALTH    4        // body shots to kill one, a head shot counts as HEAD_DAMAGE
-#define HEAD_DAMAGE     2
+#define ENEMY_HEALTH    4        // the damage of each weapon is at the top of the weapon files in items/
 #define ENEMY_RADIUS    0.5f
 #define ENEMY_HEIGHT    2.6f
 #define REACH_UP        4.0f     // it can't hit you when your head is this far above its feet
@@ -33,9 +32,10 @@ static const Vector2 SPAWNS[] = {
 #define HIT_RANGE       2.8f     // you must be farther than this when the swing lands
 #define WINDUP_TIME     0.55f    // time to dodge
 #define ATTACK_TIME     1.4f     // the whole attack, with the rest after it
-#define STAGGER_TIME    0.25f    // stops for a moment when shot
 #define DEATH_TIME      1.6f
-#define SHOT_RANGE      60.0f
+#define SWING_ANGLE     50.0f    // a swing hits up to this many degrees left and right of where you look
+#define WALL_REACH      2.2f     // a swing that hits nothing else hits a wall this close
+#define HARD_HIT        0.5f     // a stagger this long also stops its own swing
 #define HURT_TIME       0.6f
 
 #define HEAD_RADIUS     0.34f
@@ -111,7 +111,8 @@ void StartEnemies()
 {
     active    = !NetActive();
     hurtTimer = 0.0f;
-    ViewmodelFired();   // forget a shot from the last game
+    Attack old;
+    TakeAttack(&old);   // forget a shot from the last game
 
     for (int i = 0; i < ENEMY_COUNT; i++) {
         enemies[i] = (Enemy){ 0 };
@@ -392,45 +393,113 @@ void DrawEnemies()
     }
 }
 
-// ---------- Getting shot ----------
+// ---------- Getting hurt ----------
 
-void DamageEnemy(Enemy *e, int damage)
+void DamageEnemy(Enemy *e, int damage, float stagger)
 {
     e->health -= damage;
-    e->stagger = STAGGER_TIME;
+    e->stagger = stagger;
     if (e->health <= 0) {
         e->stagger = 0.0f;
         SetEnemyState(e, ENEMY_DYING);
         StoryKill();
     } else if (e->state == ENEMY_IDLE) {
         SetEnemyState(e, ENEMY_CHASE);   // now it knows where you are
+    } else if (e->state == ENEMY_ATTACK && stagger >= HARD_HIT) {
+        SetEnemyState(e, ENEMY_CHASE);   // it has to start its swing again
     }
 }
 
-// Hits only the closest enemy under the crosshair
-void ShootEnemies(Camera3D camera)
+// The closest enemy this bullet hits, or -1. "head" tells where.
+int EnemyInLine(Ray ray, float range, bool *head)
 {
-    Ray ray = { camera.position, Vector3Normalize(Vector3Subtract(camera.target, camera.position)) };
-    float  best   = RayHitsWorld(ray, SHOT_RANGE);
-    Enemy *target = NULL;
-    int    damage = 0;
+    float best  = RayHitsWorld(ray, range);
+    int   found = -1;
 
     for (int i = 0; i < ENEMY_COUNT; i++) {
-        Enemy *e = &enemies[i];
+        const Enemy *e = &enemies[i];
         if (e->state >= ENEMY_DYING) continue;
 
-        BoundingBox body = { { e->pos.x - 0.42f, e->pos.y, e->pos.z - 0.42f },
-                             { e->pos.x + 0.42f, e->pos.y + 2.55f, e->pos.z + 0.42f } };
-        RayCollision head  = GetRayCollisionSphere(ray, HeadPoint(e), HEAD_RADIUS);
-        RayCollision torso = GetRayCollisionBox(ray, body);
+        BoundingBox box = { { e->pos.x - 0.42f, e->pos.y, e->pos.z - 0.42f },
+                            { e->pos.x + 0.42f, e->pos.y + 2.55f, e->pos.z + 0.42f } };
+        RayCollision skull = GetRayCollisionSphere(ray, HeadPoint(e), HEAD_RADIUS);
+        RayCollision torso = GetRayCollisionBox(ray, box);
 
-        if (head.hit && head.distance < best) {
-            best = head.distance; target = e; damage = HEAD_DAMAGE;
+        if (skull.hit && skull.distance < best) {
+            best = skull.distance; found = i; *head = true;
         } else if (torso.hit && torso.distance < best) {
-            best = torso.distance; target = e; damage = 1;
+            best = torso.distance; found = i; *head = false;
         }
     }
-    if (target) DamageEnemy(target, damage);
+    return found;
+}
+
+// A little to the side, the way pellets fly apart. Most of them stay close to the middle.
+Vector3 SpreadOut(Vector3 look, float degrees)
+{
+    Vector3 right = Vector3Normalize(Vector3CrossProduct(look, (Vector3){ 0, 1, 0 }));
+    Vector3 up    = Vector3CrossProduct(right, look);
+    float   turn  = GetRandomValue(0, 359) * DEG2RAD;
+    float   away  = tanf(degrees * DEG2RAD) * GetRandomValue(0, 100) / 100.0f;
+    look = Vector3Add(look, Vector3Scale(right, cosf(turn) * away));
+    look = Vector3Add(look, Vector3Scale(up, sinf(turn) * away));
+    return Vector3Normalize(look);
+}
+
+// Adds up what every pellet does first, so one blast counts as one hit
+void ShootEnemies(Camera3D camera, Attack a)
+{
+    Vector3 look = Vector3Normalize(Vector3Subtract(camera.target, camera.position));
+    int damage[ENEMY_COUNT] = { 0 };
+
+    for (int i = 0; i < a.pellets; i++) {
+        Ray  ray  = { camera.position, a.spread > 0.0f ? SpreadOut(look, a.spread) : look };
+        bool head = false;
+        int  hit  = EnemyInLine(ray, a.range, &head);
+        if (hit >= 0) damage[hit] += head ? a.headDamage : a.damage;
+    }
+    for (int i = 0; i < ENEMY_COUNT; i++)
+        if (damage[i] > 0) DamageEnemy(&enemies[i], damage[i], a.stagger);
+}
+
+// True when it is close enough, in front of you, and not behind a wall
+bool CanSwingAt(const Enemy *e, Camera3D camera, float range)
+{
+    if (e->state >= ENEMY_DYING) return false;
+
+    Vector3 look = Vector3Subtract(camera.target, camera.position);
+    Vector3 to   = Vector3Subtract(e->pos, camera.position);
+    float   away = sqrtf(to.x * to.x + to.z * to.z);
+    if (away > range || to.y < -REACH_UP || to.y > 1.0f) return false;
+
+    float angle = Vector2Angle((Vector2){ look.x, look.z }, (Vector2){ to.x, to.z }) * RAD2DEG;
+    if (away > 0.5f && fabsf(angle) > SWING_ANGLE) return false;
+
+    Ray ray = { camera.position, Vector3Normalize((Vector3){ to.x, 0.0f, to.z }) };
+    return RayHitsWorld(ray, away) >= away - 0.3f;
+}
+
+// Hits everything in front of you
+void SwingAtEnemies(Camera3D camera, Attack a)
+{
+    bool hit = false;
+    for (int i = 0; i < ENEMY_COUNT; i++) {
+        if (!CanSwingAt(&enemies[i], camera, a.range)) continue;
+        DamageEnemy(&enemies[i], a.damage, a.stagger);
+        hit = true;
+    }
+    if (hit) { AttackLanded(true); return; }
+
+    Ray ray = { camera.position, Vector3Normalize(Vector3Subtract(camera.target, camera.position)) };
+    if (RayHitsWorld(ray, WALL_REACH) < WALL_REACH) AttackLanded(false);
+}
+
+void HandleAttack(Camera3D camera)
+{
+    Attack a;
+    if (!TakeAttack(&a)) return;
+    if (a.melee) SwingAtEnemies(camera, a);
+    else         ShootEnemies(camera, a);
 }
 
 // ---------- Every frame ----------
@@ -439,7 +508,7 @@ void UpdateEnemies(Player *p, float dt)
 {
     if (!active) return;
     if (hurtTimer > 0.0f) hurtTimer -= dt;
-    if (ViewmodelFired()) ShootEnemies(p->camera);
+    HandleAttack(p->camera);
 
     for (int i = 0; i < ENEMY_COUNT; i++) {
         UpdateEnemy(&enemies[i], p->camera.position, dt);
